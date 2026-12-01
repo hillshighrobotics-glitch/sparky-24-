@@ -1,0 +1,1968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#2b1e18">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Robot Face</title>
+  <style>
+    :root {
+      --bg: #2b1e18;
+      --cream: #fff1e6;
+      --peach: #ffcba4;
+      --apricot: #ff9f6b;
+      --cocoa: #5a3a2a;
+      --muted: #c9a48e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; height: 100%; overflow: hidden;
+      background: var(--bg);
+      font-family: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+      color: var(--cream);
+      user-select: none; -webkit-user-select: none;
+      touch-action: manipulation;
+    }
+    #face { position: fixed; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+
+    /* ---------- Top bar ---------- */
+    .chrome { position: fixed; left: 0; right: 0; top: 0; padding: max(12px, env(safe-area-inset-top)) 14px 0;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; transition: opacity .6s; z-index: 5; pointer-events: none; }
+    .chrome.hidden { opacity: 0; }
+    .chrome > * { pointer-events: auto; }
+    .chrome.hidden > * { pointer-events: none; }
+    .icon-row { display: flex; gap: 8px; align-items: center; }
+    .icon-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: rgba(255, 203, 164, .14);
+      color: var(--peach); font-size: 18px; cursor: pointer; display: grid; place-items: center; }
+    .icon-btn:active { background: rgba(255, 203, 164, .3); }
+    .icon-btn.on { background: var(--apricot); color: var(--bg); }
+    .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+    .chip { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted);
+      background: rgba(255, 203, 164, .1); padding: 6px 10px; border-radius: 20px; white-space: nowrap; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #8a6a5a; flex: none; }
+    .dot.ok { background: #a8e6a1; box-shadow: 0 0 8px #a8e6a1; }
+    .dot.warn { background: var(--peach); }
+    .dot.bad { background: #ff8a80; }
+
+    /* ---------- Captions ---------- */
+    #captions { position: fixed; left: 0; right: 0; bottom: max(22px, env(safe-area-inset-bottom));
+      text-align: center; padding: 0 24px; pointer-events: none; z-index: 4; }
+    #heard { font-size: 15px; color: var(--muted); min-height: 20px; transition: opacity .4s; }
+    #said { font-size: 19px; color: var(--cream); margin: 6px auto 0; min-height: 24px; font-weight: 600;
+      line-height: 1.35; transition: opacity .4s; max-width: 640px; }
+    #hint { font-size: 12px; color: #8a6a5a; margin-top: 8px; transition: opacity .6s; }
+    .fade { opacity: 0; }
+
+    /* ---------- Text bar ---------- */
+    #textbar { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(110px, calc(env(safe-area-inset-bottom) + 100px));
+      width: min(92vw, 460px); display: none; gap: 8px; z-index: 6; }
+    #textbar.show { display: flex; }
+    #textbar input { flex: 1; border: none; border-radius: 22px; padding: 12px 16px; font-size: 15px;
+      background: var(--cream); color: var(--cocoa); outline: none; user-select: text; -webkit-user-select: text; }
+    #textbar button { border: none; border-radius: 22px; padding: 0 18px; background: var(--apricot);
+      color: var(--bg); font-weight: 800; font-size: 15px; cursor: pointer; }
+
+    /* ---------- Settings sheet ---------- */
+    #sheet { position: fixed; inset: 0; background: rgba(20, 12, 8, .55); display: none; z-index: 10;
+      align-items: flex-end; justify-content: center; }
+    #sheet.show { display: flex; }
+    .panel { background: var(--cream); color: var(--cocoa); width: min(100vw, 520px); max-height: 90vh; overflow-y: auto;
+      border-radius: 22px 22px 0 0; padding: 18px 16px max(24px, env(safe-area-inset-bottom)); }
+    .panel h3 { margin: 0 0 10px; font-size: 18px; display: flex; justify-content: space-between; align-items: center; }
+    .close { border: none; background: var(--peach); color: var(--cocoa); width: 32px; height: 32px; border-radius: 50%;
+      font-size: 16px; cursor: pointer; }
+    details.sec { background: #fff8f2; border-radius: 14px; margin: 8px 0; padding: 0 12px; border: 1px solid #ffe2cc; }
+    details.sec > summary { cursor: pointer; padding: 12px 0; font-weight: 800; font-size: 15px; list-style: none;
+      display: flex; justify-content: space-between; align-items: center; }
+    details.sec > summary::-webkit-details-marker { display: none; }
+    details.sec > summary::after { content: "▾"; color: #b07a5c; transition: transform .2s; }
+    details.sec[open] > summary::after { transform: rotate(180deg); }
+    details.sec[open] { padding-bottom: 10px; }
+    .row { display: flex; gap: 8px; align-items: center; margin: 9px 0; flex-wrap: wrap; }
+    .row > label { font-size: 14px; flex: 1 1 130px; min-width: 120px; }
+    .row > label .small { display: block; margin-top: 2px; }
+    .row.stack { flex-direction: column; align-items: stretch; }
+    .row.stack > label { flex: none; }
+    .panel input[type=text], .panel input[type=password], .panel input[type=number], .panel select, .panel textarea {
+      flex: 2 1 170px; min-width: 0; padding: 9px 12px; border-radius: 12px;
+      border: 2px solid var(--peach); background: #fff; color: var(--cocoa); font-size: 14px; font-family: inherit;
+      user-select: text; -webkit-user-select: text; outline: none; }
+    .panel textarea { resize: vertical; line-height: 1.4; }
+    .panel textarea.mono, .panel input.mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+    .panel input:focus, .panel select:focus, .panel textarea:focus { border-color: var(--apricot); }
+    .panel input[type=color] { width: 54px; height: 36px; border: 2px solid var(--peach); border-radius: 10px; padding: 2px; background: #fff; cursor: pointer; }
+    .range-wrap { flex: 2 1 170px; display: flex; align-items: center; gap: 8px; }
+    .range-wrap input { flex: 1; accent-color: var(--apricot); }
+    .range-wrap span { font-size: 13px; min-width: 36px; text-align: right; font-variant-numeric: tabular-nums; }
+    .pill { border: none; background: var(--apricot); color: #fff; font-weight: 800; padding: 9px 14px;
+      border-radius: 12px; cursor: pointer; font-size: 13px; }
+    .pill.soft { background: var(--peach); color: var(--cocoa); }
+    .pill:disabled { opacity: .5; cursor: wait; }
+    .btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0; }
+    .small { font-size: 12px; color: #9b7562; line-height: 1.4; }
+    .status { font-size: 12.5px; line-height: 1.45; background: #ffeee2; border-radius: 10px; padding: 8px 10px; margin: 6px 0; color: var(--cocoa); word-break: break-word; }
+    .status.bad { background: #ffe0dc; }
+    .status.good { background: #e6f6e3; }
+    .notice { background: #fff3c4; color: #6b4e00; border-radius: 12px; padding: 10px 12px; font-size: 13px; line-height: 1.45; margin-bottom: 8px; }
+    .notice code { background: rgba(0,0,0,.06); padding: 1px 5px; border-radius: 5px; }
+    .switch { position: relative; width: 48px; height: 28px; flex: none; }
+    .switch input { opacity: 0; width: 0; height: 0; }
+    .switch span { position: absolute; inset: 0; background: #e8c8b3; border-radius: 28px; cursor: pointer; transition: .2s; }
+    .switch span::before { content: ""; position: absolute; width: 22px; height: 22px; left: 3px; top: 3px;
+      background: #fff; border-radius: 50%; transition: .2s; }
+    .switch input:checked + span { background: var(--apricot); }
+    .switch input:checked + span::before { transform: translateX(20px); }
+    .pad { display: grid; grid-template-columns: repeat(3, 58px); grid-template-rows: repeat(3, 58px); gap: 6px; margin: 6px auto; justify-content: center; }
+    .pad button { border: none; border-radius: 14px; background: var(--peach); color: var(--cocoa);
+      font-size: 20px; font-weight: 800; cursor: pointer; touch-action: none; }
+    .pad button.held { background: var(--apricot); color: #fff; }
+    .pad .stop { background: #ff8a80; color: #fff; font-size: 13px; }
+    .prio { flex: 2 1 220px; display: flex; flex-direction: column; gap: 6px; }
+    .prio-item { display: flex; align-items: center; gap: 8px; background: #fff; border: 2px solid var(--peach); border-radius: 12px; padding: 6px 8px; }
+    .prio-item.off { opacity: .55; border-style: dashed; }
+    .prio-item .num { width: 22px; height: 22px; border-radius: 50%; background: var(--apricot); color: #fff; font-size: 12px; font-weight: 800; display: grid; place-items: center; flex: none; }
+    .prio-item.off .num { background: #d9bfae; }
+    .prio-item .nm { flex: 1; font-size: 14px; font-weight: 700; }
+    .prio-item input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--apricot); flex: none; }
+    .prio-item button { border: none; background: var(--peach); color: var(--cocoa); width: 30px; height: 30px; border-radius: 9px; cursor: pointer; font-size: 13px; }
+    .prio-item button:disabled { opacity: .3; cursor: default; }
+    .expr-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .expr-row button { border: none; background: #ffe2cc; color: var(--cocoa); border-radius: 10px; padding: 7px 10px;
+      font-size: 13px; cursor: pointer; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <canvas id="face"></canvas>
+
+  <div class="chrome" id="chrome">
+    <div class="chips">
+      <div class="chip"><span class="dot" id="linkDot"></span><span id="linkText">Demo mode</span></div>
+      <div class="chip"><span class="dot" id="micDot"></span><span id="micText">Mic off</span></div>
+    </div>
+    <div class="icon-row">
+      <button class="icon-btn" id="wakeBtn" title="Always listen for the wake word">👂</button>
+      <button class="icon-btn" id="kbBtn" title="Type instead of talking">⌨</button>
+      <button class="icon-btn" id="fsBtn" title="Full screen">⛶</button>
+      <button class="icon-btn" id="gearBtn" title="Settings">⚙</button>
+    </div>
+  </div>
+
+  <div id="textbar">
+    <input type="text" id="textIn" placeholder="Say something to the robot…" autocomplete="off">
+    <button id="textSend">Send</button>
+  </div>
+
+  <div id="captions">
+    <div id="heard"></div>
+    <div id="said"></div>
+    <div id="hint">Tap the face to talk</div>
+  </div>
+
+  <div id="sheet">
+    <div class="panel">
+      <h3>Robot settings <button class="close" id="closeSheet">✕</button></h3>
+      <div class="notice" id="fileNotice" style="display:none">
+        <b>Why the mic keeps asking:</b> this page was opened as a file, and Chrome never remembers microphone permission for files.
+        Open it from a web address instead and Chrome will remember "Allow on every visit":<br>
+        • <b>PC:</b> in the file's folder run <code>python -m http.server 8000</code>, then open <code>http://localhost:8000/robot-face.html</code><br>
+        • <b>Phone:</b> upload it to Cloudflare Pages (Workers &amp; Pages → Create → Pages → Upload assets) and open the https link.
+      </div>
+      <div id="settingsBody"></div>
+    </div>
+  </div>
+
+  <script>
+  // =====================================================================
+  //  Defaults & settings schema (everything here appears in ⚙ settings)
+  // =====================================================================
+  const DEFAULT_PERSONALITY =
+`You are {name}, a small, friendly home robot. Your face is a phone screen with big glowing eyes, and you have two motorised wheels.
+You are cheerful, curious and a little playful, like a helpful pet that can talk.
+Keep spoken replies short and natural: one or two sentences, no lists, no emojis, no markdown.`;
+
+  const DEFAULT_GEMINI_KEY = "AQ.Ab8RN6JQULBdDMwRVh5XEv0U9umDWfzlkUnFh3YNLpeBjplLPQ";
+  const GEMINI_FALLBACKS = "gemini-flash-latest, gemini-flash-lite-latest, gemini-3.5-flash, gemini-3.5-flash-lite, gemini-3.1-flash-lite, gemini-2.5-flash, gemini-2.5-flash-lite";
+  const FISH_FREE_MODELS = ["s2.1-pro-free", "s2-pro-free", "s1"];
+  const EMOTIONS = ["neutral", "happy", "sad", "angry", "surprised", "thinking", "love", "sleepy"];
+
+  const SCHEMA = [
+    { section: "AI brain", open: true },
+    { k: "aiOrder", label: "AI priority", help: "tick to use it, ▲▼ to set which is tried first. If one fails the next is used.", type: "priority", def: "gemini,cloudflare,freeai" },
+    { k: "geminiKeys", label: "Gemini API keys", help: "one per line, rotated. Free keys from aistudio.google.com", type: "keys", def: DEFAULT_GEMINI_KEY },
+    { k: "geminiModel", label: "Gemini model", help: '"auto" picks one your key can use', type: "text", def: "auto", list: "geminiModelList", mono: true },
+    { k: "geminiAutoFallback", label: "If the model fails, try others", help: "fixes free-tier \"model not available\" errors", type: "toggle", def: true },
+    { k: "geminiFallbacks", label: "Backup models", help: "tried in order, comma separated", type: "text", def: GEMINI_FALLBACKS, mono: true },
+    { k: "geminiSmart", label: "Quick model for easy questions", help: "short, simple questions and move commands use a small fast model; hard or current ones use the main model", type: "toggle", def: true },
+    { k: "geminiQuick", label: "Quick models", help: "tried in order for easy questions, then the normal list", type: "text", def: "gemini-2.5-flash-lite, gemini-flash-lite-latest, gemini-2.5-flash", mono: true },
+    { k: "geminiSearch", label: "Google Search for current facts", help: "lets Gemini look up news, scores and anything recent. Auto = only when the question sounds current.", type: "select", def: "auto", options: [["auto", "Auto"], ["always", "Always"], ["never", "Never"]] },
+    { k: "geminiFast", label: "Fast replies", help: "asks thinking models to think less", type: "toggle", def: true },
+    { k: "geminiTemp", label: "Creativity", type: "range", min: 0, max: 2, step: 0.1, def: 0.8 },
+    { k: "geminiMaxTokens", label: "Max reply length (tokens)", type: "number", min: 64, max: 8192, step: 64, def: 1024 },
+    { k: "geminiBase", label: "Gemini server", type: "text", def: "https://generativelanguage.googleapis.com", mono: true },
+    { custom: `<div class="btns"><button class="pill soft" id="findModels">Find my models</button><button class="pill soft" id="testAI">Test AI</button></div>
+               <div class="status" id="aiStatus">No answers yet.</div>` },
+    { k: "cfUrl", label: "Cloudflare chat URL", help: "your backup AI worker", type: "text", def: "https://myaicooks.arnavbansal252.workers.dev/v1/chat", mono: true, legacy: "api" },
+    { k: "freeUrl", label: "Free.ai chat URL", help: "third AI in the priority list", type: "text", def: "https://api.free.ai/v1/chat/", mono: true },
+    { k: "freeModel", label: "Free.ai model", type: "text", def: "qwen7b", list: "freeModelList", mono: true },
+    { k: "freePurpose", label: "Free.ai purpose tag", help: "sent as \"purpose\" in the request", type: "text", def: "chat_followups", mono: true },
+    { k: "freeMaxTokens", label: "Free.ai max reply (tokens)", type: "number", min: 64, max: 2048, step: 32, def: 400 },
+    { k: "historyTurns", label: "Memory (past exchanges)", type: "number", min: 0, max: 20, step: 1, def: 6 },
+    { k: "aiTimeout", label: "Give up after (seconds)", type: "number", min: 5, max: 60, step: 1, def: 25 },
+
+    { section: "Personality" },
+    { k: "robotName", label: "Robot name", type: "text", def: "Buddy" },
+    { k: "personality", label: "Personality", help: "{name} becomes the robot's name. Reply format rules are added automatically.", type: "textarea", rows: 6, def: DEFAULT_PERSONALITY },
+    { custom: `<div class="btns"><button class="pill soft" id="resetPersonality">Reset personality</button></div>` },
+
+    { section: "Voice" },
+    { k: "tts", label: "Voice engine", type: "select", def: "fish", options: [["fish", "Fish Audio"], ["browser", "Browser voice"]] },
+    { k: "fishProxy", label: "Fish proxy URL", help: "your Cloudflare worker", type: "text", def: "https://ourcors.hillshighrobotics.workers.dev", mono: true },
+    { k: "fishKeys", label: "Fish API keys", help: "one per line, rotated. Leave empty if the keys are on the worker (FISH_KEYS)", type: "keys", def: "" },
+    { k: "fishVoice", label: "Fish voice (URL or ID)", type: "text", def: "c2623f0c075b4492ac367989aee1576f", mono: true },
+    { k: "fishModel2", label: "Fish model", help: "s2.1-pro-free works on free accounts", type: "text", def: "s2.1-pro-free", list: "fishModelList", mono: true },
+    { k: "fishAutoModel", label: "If the model fails, try free ones", type: "toggle", def: true },
+    { k: "fishLatency", label: "Fish quality", type: "select", def: "balanced", options: [["balanced", "Faster"], ["normal", "Higher quality"]] },
+    { k: "fishSpeed", label: "Fish speaking speed", type: "range", min: 0.5, max: 2, step: 0.05, def: 1 },
+    { k: "voice", label: "Browser voice", help: "also the backup if Fish fails", type: "select", def: "", options: () => voiceOptions() },
+    { k: "pitch", label: "Browser voice pitch", type: "range", min: 0.5, max: 2, step: 0.05, def: 1.35 },
+    { k: "rate", label: "Browser voice speed", type: "range", min: 0.5, max: 2, step: 0.05, def: 1.05 },
+    { k: "volume", label: "Volume", type: "range", min: 0, max: 1, step: 0.05, def: 1 },
+    { custom: `<div class="btns"><button class="pill soft" id="testVoice">Test voice</button></div>
+               <div class="status" id="ttsStatus">Ready.</div>` },
+
+    { section: "Listening" },
+    { k: "wakeWord", label: "Wake word", type: "text", def: "robot" },
+    { k: "wake", label: "Always listen for wake word", type: "toggle", def: false },
+    { k: "keepMic", label: "Keep mic open", help: "fewer permission pop-ups and faster replies", type: "toggle", def: true },
+    { k: "listenWindow", label: "Listen for (seconds)", help: "after a tap or the wake word", type: "number", min: 3, max: 30, step: 1, def: 8 },
+    { k: "recLang", label: "Language", type: "select", def: "en-US",
+      options: [["en-US", "English (US)"], ["en-IN", "English (India)"], ["en-GB", "English (UK)"], ["hi-IN", "Hindi"], ["es-ES", "Spanish"], ["fr-FR", "French"], ["de-DE", "German"], ["ja-JP", "Japanese"]] },
+    { k: "chime", label: "Chime when listening", type: "toggle", def: true },
+    { custom: `<div class="btns"><button class="pill soft" id="micPerm">Allow microphone</button></div><div class="status" id="micStatus">Press the button once and choose Allow.</div>` },
+
+    { section: "Movement" },
+    { k: "conn", label: "Connection", type: "select", def: "demo", options: [["demo", "Demo (no robot)"], ["usb", "USB serial"], ["ble", "Bluetooth (phone)"], ["wifi", "Wi-Fi"]] },
+    { custom: `<div class="btns"><button class="pill" id="usbBtn">Connect USB</button></div><div class="btns"><button class="pill" id="bleBtn">Connect Bluetooth</button></div><p class="small">Bluetooth works in Chrome or Edge on PC and Android, or Bluefy on iPhone, from an https or localhost page. The ESP32 must be powered and not connected to another device. The list shows only devices named RobotFace.</p>` },
+    { k: "baud", label: "USB baud rate", type: "select", def: "115200", options: [["9600", "9600"], ["57600", "57600"], ["115200", "115200"], ["230400", "230400"]] },
+    { k: "ip", label: "ESP32 Wi-Fi address", help: "sends GET /cmd?c=MOVE:F:200:1500", type: "text", def: "192.168.4.1", mono: true },
+    { k: "driveSpeed", label: "Manual drive speed", type: "range", min: 100, max: 255, step: 5, def: 200 },
+    { k: "stepTime", label: "Default move time (ms)", type: "number", min: 100, max: 10000, step: 100, def: 1500 },
+    { custom: `<div class="btns"><button class="pill soft" id="flipL">Flip left wheel (IN1/IN2)</button><button class="pill soft" id="flipR">Flip right wheel (IN3/IN4)</button><button class="pill soft" id="flipT">Swap left/right turning</button></div><div class="status" id="flipStatus">Press W/S. If a wheel spins the wrong way, flip it here. The robot remembers.</div>` },
+    { k: "keyStyle", label: "Keyboard style", help: "Tank: A fires the left wheel, D fires the right wheel, W fires A and D together, S reverses both, Q/E reverse one wheel. Hold any keys together.", type: "select", def: "tank", options: [["tank", "Tank (W = A + D)"], ["normal", "Normal (A/D spin on the spot)"]] },
+    { k: "ledCodes", label: "LED direction codes", help: "ESP32 LED on D2: 1 blink = forward, 2 = backward, 3 = left, 4 = right, long blink = stop. Off = one blink per new move.", type: "toggle", def: false },
+    { k: "maxStep", label: "Longest allowed move (ms)", type: "number", min: 500, max: 30000, step: 500, def: 10000 },
+    { custom: `<div class="pad">
+        <div></div><button data-dir="F">▲</button><div></div>
+        <button data-dir="L">◀</button><button class="stop" id="padStop">STOP</button><button data-dir="R">▶</button>
+        <div></div><button data-dir="B">▼</button><div></div>
+      </div><p class="small" style="text-align:center">On a keyboard: hold W A S D · Space or Esc = stop</p>` },
+
+    { section: "Touch sensor" },
+    { k: "touchWake", label: "Touch wire wakes the robot", help: "when the ESP32 touch pin (GPIO32) changes, the robot listens, then answers out loud", type: "toggle", def: true },
+    { k: "touchCooldown", label: "Ignore touches for (seconds)", type: "number", min: 1, max: 60, step: 1, def: 4 },
+    { custom: `<div class="btns"><button class="pill soft" id="touchLive">Show live touch value</button></div><div class="status" id="touchStatus">Connect to the robot first, then press the button.</div>` },
+
+    { section: "Face" },
+    { k: "eyeColor", label: "Eye colour", type: "color", def: "#ffb88c" },
+    { k: "bgColor", label: "Background", type: "color", def: "#2b1e18" },
+    { k: "loveColor", label: "Heart eyes", type: "color", def: "#ff9fb0" },
+    { k: "cheekColor", label: "Cheeks", type: "color", def: "#e88a7a" },
+    { k: "eyeSize", label: "Eye size", type: "range", min: 0.6, max: 1.4, step: 0.05, def: 1 },
+    { k: "sleepAfter", label: "Fall asleep after (seconds)", help: "0 = never", type: "number", min: 0, max: 3600, step: 10, def: 120 },
+    { k: "followMouse", label: "Eyes follow the mouse", type: "toggle", def: true },
+    { custom: `<div class="small" style="margin:8px 0 6px">Try a face:</div><div class="expr-row" id="exprRow"></div>` },
+
+    { section: "Reset" },
+    { custom: `<div class="btns"><button class="pill soft" id="resetAll">Reset all settings (keeps API keys)</button>
+               <button class="pill soft" id="newChat">Forget conversation</button></div>
+               <div class="btns"><button class="pill" id="exportSet">Export settings (backup file)</button>
+               <button class="pill" id="importSet">Import settings</button>
+               <input type="file" id="importFile" accept="application/json,.json" style="display:none"></div>
+               <p class="small">Settings are saved per web address, so a different address (localhost, file, your Cloudflare link) starts empty. Export on the old one, import on the new one.</p>` }
+  ];
+
+  // =====================================================================
+  //  Settings storage
+  // =====================================================================
+  const $ = (id) => document.getElementById(id);
+  const PREFIX = "robot.";
+  const store = {
+    get(k, d) { try { const v = localStorage.getItem(PREFIX + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(PREFIX + k, JSON.stringify(v)); } catch {} },
+    del(k) { try { localStorage.removeItem(PREFIX + k); } catch {} }
+  };
+  const FIELDS = SCHEMA.filter((f) => f.k);
+  const S = {};
+  for (const f of FIELDS) {
+    let v = store.get(f.k, undefined);
+    if (v === undefined && f.legacy) v = store.get(f.legacy, undefined);
+    S[f.k] = v === undefined ? f.def : v;
+  }
+  if (!String(S.geminiKeys || "").trim()) S.geminiKeys = DEFAULT_GEMINI_KEY;
+  const HOOKS = {};   // key -> function run after that setting changes
+
+  function saveSetting(k, v) { S[k] = v; store.set(k, v); if (HOOKS[k]) HOOKS[k](v); }
+  const listOf = (text) => String(text || "").split(/[\s,]+/).map((s) => s.trim()).filter(Boolean);
+
+  // =====================================================================
+  //  Face rendering
+  // =====================================================================
+  const canvas = $("face");
+  const ctx = canvas.getContext("2d");
+  const layer = document.createElement("canvas");
+  const lctx = layer.getContext("2d");
+  let g = lctx;
+  let W = 0, H = 0, DPR = 1;
+
+  function mix(hex, other, t) {
+    const p = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const a = p(hex), b = p(other);
+    return "#" + a.map((v, i) => Math.round(v + (b[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  }
+  const COLORS = {};
+  function applyColors() {
+    COLORS.bg = S.bgColor; COLORS.eye = S.eyeColor; COLORS.glow = mix(S.eyeColor, "#ffffff", 0.35);
+    COLORS.spark = mix(S.eyeColor, "#ffffff", 0.6); COLORS.love = S.loveColor; COLORS.cheek = S.cheekColor;
+    document.body.style.background = S.bgColor;
+    document.querySelector('meta[name="theme-color"]').content = S.bgColor;
+  }
+  applyColors();
+  ["eyeColor", "bgColor", "loveColor", "cheekColor"].forEach((k) => HOOKS[k] = applyColors);
+
+  const BASE = { lookX: 0, lookY: 0, open: 1, wScale: 1, angry: 0, sad: 0, happy: 0, glow: 0.55,
+                 mouth: 0, smile: 0, cheeks: 0, love: 0, bounce: 0 };
+  const EXPRESSIONS = {
+    neutral:   {},
+    listening: { open: 1.12, wScale: 1.04, glow: 1, lookY: -0.05 },
+    thinking:  { lookX: 0.55, lookY: -0.65, open: 0.8, glow: 0.5 },
+    happy:     { happy: 1, smile: 1, cheeks: 1, glow: 0.8 },
+    sad:       { sad: 0.55, open: 0.8, lookY: 0.4, glow: 0.35 },
+    angry:     { angry: 0.6, open: 0.85, wScale: 1.05, glow: 0.7 },
+    surprised: { open: 1.3, wScale: 0.82, glow: 1 },
+    love:      { love: 1, cheeks: 1, smile: 1, glow: 0.9 },
+    sleepy:    { open: 0.18, lookY: 0.35, glow: 0.25 },
+    speaking:  { smile: 0.2 }
+  };
+
+  const cur = { ...BASE };
+  let target = { ...BASE };
+  let exprName = "neutral";
+  let exprTimer = null;
+  let lookOverride = null, lookOverrideUntil = 0;
+  let speakingAnim = false;
+  let mouthLevel = null;
+  let blink = 1, nextBlink = performance.now() + 2500, blinkStart = 0, doubleBlink = false;
+  let nextSaccade = performance.now() + 2000;
+  let idleLook = { x: 0, y: 0 };
+  let lastActivity = performance.now();
+  let zzz = 0;
+
+  function setExpression(name, holdMs) {
+    if (!EXPRESSIONS[name]) name = "neutral";
+    exprName = name;
+    target = { ...BASE, ...EXPRESSIONS[name], bounce: target.bounce };
+    clearTimeout(exprTimer);
+    if (holdMs) exprTimer = setTimeout(() => setExpression(baseExpression()), holdMs);
+  }
+  function baseExpression() {
+    if (listening()) return "listening";
+    if (busy) return "thinking";
+    return "neutral";
+  }
+  function markActive() {
+    lastActivity = performance.now();
+    if (exprName === "sleepy") setExpression("surprised", 600);
+  }
+
+  function resize() {
+    DPR = Math.min(window.devicePixelRatio || 1, 2.5);
+    W = window.innerWidth; H = window.innerHeight;
+    canvas.width = layer.width = W * DPR;
+    canvas.height = layer.height = H * DPR;
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    lctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  }
+  window.addEventListener("resize", resize);
+  resize();
+
+  function roundRect(x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+  function heartPath(cx, cy, s) {
+    g.beginPath();
+    g.moveTo(cx, cy + s * 0.35);
+    g.bezierCurveTo(cx - s * 1.1, cy - s * 0.35, cx - s * 0.5, cy - s * 1.05, cx, cy - s * 0.45);
+    g.bezierCurveTo(cx + s * 0.5, cy - s * 1.05, cx + s * 1.1, cy - s * 0.35, cx, cy + s * 0.35);
+    g.closePath();
+  }
+
+  function drawEye(cx, cy, EW, EH, side, t) {
+    const c = cur;
+    const w = EW * c.wScale;
+    const h = Math.max(EH * c.open * blink, EW * 0.06);
+    const x = cx + c.lookX * EW * 0.38;
+    const y = cy + c.lookY * EH * 0.32;
+
+    g.globalCompositeOperation = "source-over";
+    if (c.love > 0.5 && blink > 0.5) {
+      const pulse = 1 + Math.sin(t / 180) * 0.06;
+      g.fillStyle = COLORS.love;
+      heartPath(x, y + EH * 0.12, EW * 0.62 * pulse);
+      g.fill();
+      return;
+    }
+    g.fillStyle = COLORS.eye;
+    roundRect(x - w / 2, y - h / 2, w, h, Math.min(w, h) * 0.38);
+    g.fill();
+    if (h > w * 0.6) {
+      g.fillStyle = COLORS.spark;
+      g.beginPath(); g.arc(x - w * 0.18, y - h * 0.22, w * 0.085, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.arc(x - w * 0.02, y - h * 0.3, w * 0.04, 0, Math.PI * 2); g.fill();
+    }
+    // Lids erase parts of the eye
+    g.globalCompositeOperation = "destination-out";
+    g.fillStyle = "#000";
+    const top = y - h / 2;
+    const outer = x + side * w * 0.7, inner = x - side * w * 0.7;
+    if (c.angry > 0.02) {
+      const d = h * 0.75 * c.angry;
+      g.beginPath(); g.moveTo(outer, top - h); g.lineTo(inner, top - h);
+      g.lineTo(inner, top + d); g.lineTo(outer, top - 2); g.closePath(); g.fill();
+    }
+    if (c.sad > 0.02) {
+      const d = h * 0.75 * c.sad;
+      g.beginPath(); g.moveTo(outer, top - h); g.lineTo(inner, top - h);
+      g.lineTo(inner, top - 2); g.lineTo(outer, top + d); g.closePath(); g.fill();
+    }
+    if (c.happy > 0.02) {
+      g.beginPath();
+      g.ellipse(x, y + h * 0.62, w * 0.8, h * 0.78 * c.happy, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.globalCompositeOperation = "source-over";
+  }
+
+  function drawFace(t) {
+    ctx.fillStyle = COLORS.bg;
+    ctx.fillRect(0, 0, W, H);
+    lctx.clearRect(0, 0, W, H);
+    g = lctx;
+
+    const base = Math.min(W, H * 1.25) * S.eyeSize;
+    const EW = base * 0.25, EH = EW * 1.18, gap = base * 0.17;
+    const cx = W / 2;
+    const bob = Math.sin(t / 1400) * EH * 0.025 + cur.bounce * Math.sin(t / 90) * EH * 0.04;
+    const cy = H * 0.44 + bob;
+    const my = cy + EH * 0.85, mw = EW * 0.55;
+
+    if (cur.cheeks > 0.02) {
+      ctx.fillStyle = COLORS.cheek;
+      ctx.globalAlpha = cur.cheeks;
+      [-1, 1].forEach((s) => {
+        ctx.beginPath();
+        ctx.ellipse(cx + s * (gap + EW * 0.55), cy + EH * 0.6, EW * 0.26, EW * 0.12, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    drawEye(cx - gap, cy, EW, EH, -1, t);
+    drawEye(cx + gap, cy, EW, EH, 1, t);
+
+    if (cur.mouth > 0.03) {
+      const mh = EW * 0.05 + EW * 0.26 * cur.mouth;
+      g.fillStyle = COLORS.eye;
+      roundRect(cx - mw / 2, my - mh / 2, mw, mh, mh / 2);
+      g.fill();
+    } else if (cur.smile > 0.05) {
+      // soft, wide, rounded smile that deepens as the expression eases in
+      const sm = Math.min(1, cur.smile), sw = mw * 1.05, sy = my - EW * 0.1, dp = EW * 0.2 * sm;
+      g.strokeStyle = COLORS.eye; g.lineWidth = EW * 0.1; g.lineCap = "round"; g.lineJoin = "round";
+      g.globalAlpha = Math.min(1, sm * 2);
+      g.beginPath();
+      g.moveTo(cx - sw / 2, sy - dp * 0.35);
+      g.quadraticCurveTo(cx, sy + dp * 1.55, cx + sw / 2, sy - dp * 0.35);
+      g.stroke();
+      g.globalAlpha = 1;
+    }
+    if (exprName === "thinking") {
+      g.fillStyle = COLORS.eye;
+      for (let i = 0; i < 3; i++) {
+        g.globalAlpha = 0.35 + 0.65 * Math.max(0, Math.sin(t / 220 - i * 0.8));
+        g.beginPath(); g.arc(cx - EW * 0.25 + i * EW * 0.25, my + EW * 0.05, EW * 0.06, 0, Math.PI * 2); g.fill();
+      }
+      g.globalAlpha = 1;
+    }
+    if (exprName === "sleepy") {
+      zzz += 0.012;
+      g.fillStyle = COLORS.eye;
+      for (let i = 0; i < 3; i++) {
+        const p = (zzz + i / 3) % 1;
+        g.globalAlpha = Math.sin(p * Math.PI);
+        g.font = `700 ${EW * (0.18 + p * 0.2)}px Nunito, sans-serif`;
+        g.fillText("z", cx + gap + EW * (0.3 + p * 0.6), cy - EH * (0.5 + p * 0.8));
+      }
+      g.globalAlpha = 1;
+    }
+
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.shadowColor = COLORS.glow;
+    ctx.shadowBlur = EW * DPR * 0.32 * cur.glow;
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
+  }
+
+  let lastT = performance.now();
+  function frame(t) {
+    const dt = Math.min(0.05, (t - lastT) / 1000);
+    lastT = t;
+
+    if (t > nextBlink && blinkStart === 0) blinkStart = t;
+    if (blinkStart) {
+      const p = (t - blinkStart) / 170;
+      blink = p < 0.5 ? 1 - p * 2 * 0.95 : 0.05 + (p - 0.5) * 2 * 0.95;
+      if (p >= 1) {
+        blink = 1; blinkStart = 0;
+        if (!doubleBlink && Math.random() < 0.2) { doubleBlink = true; nextBlink = t + 120; }
+        else { doubleBlink = false; nextBlink = t + 2200 + Math.random() * 4000; }
+      }
+    }
+    if (t > nextSaccade) {
+      idleLook = Math.random() < 0.35 ? { x: 0, y: 0 } : { x: (Math.random() - 0.5) * 1.2, y: (Math.random() - 0.5) * 0.6 };
+      nextSaccade = t + 1200 + Math.random() * 3200;
+    }
+    if (S.sleepAfter > 0 && t - lastActivity > S.sleepAfter * 1000 && exprName === "neutral" && !speakingAnim && !listening()) setExpression("sleepy");
+
+    const tg = { ...target };
+    if (lookOverride && t < lookOverrideUntil) { tg.lookX = lookOverride.x; tg.lookY = lookOverride.y; }
+    else if (exprName === "neutral") { tg.lookX = idleLook.x; tg.lookY = idleLook.y; }
+    if (speakingAnim) {
+      tg.mouth = mouthLevel !== null ? mouthLevel : 0.25 + 0.75 * Math.abs(Math.sin(t / 85) * Math.sin(t / 137 + 1));
+    }
+    const k = 1 - Math.exp(-dt * 11);
+    for (const key in cur) cur[key] += ((tg[key] ?? BASE[key]) - cur[key]) * (key === "mouth" ? Math.min(1, k * 2.2) : k);
+
+    drawFace(t);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+
+  window.addEventListener("pointermove", (e) => {
+    if (!S.followMouse || e.pointerType !== "mouse" || $("sheet").classList.contains("show")) return;
+    lookOverride = { x: (e.clientX / W - 0.5) * 1.8, y: (e.clientY / H - 0.45) * 1.2 };
+    lookOverrideUntil = performance.now() + 1500;
+    showChrome();
+  });
+
+  // =====================================================================
+  //  Captions, chrome, chime
+  // =====================================================================
+  let saidTimer = null, heardTimer = null, chromeTimer = null;
+  function showHeard(text, persist) {
+    const el = $("heard");
+    el.textContent = text; el.classList.remove("fade");
+    clearTimeout(heardTimer);
+    if (!persist) heardTimer = setTimeout(() => el.classList.add("fade"), 6000);
+  }
+  function showSaid(text) {
+    const el = $("said");
+    el.textContent = text; el.classList.remove("fade");
+    clearTimeout(saidTimer);
+    saidTimer = setTimeout(() => el.classList.add("fade"), Math.max(5000, text.length * 90));
+  }
+  function updateHint() {
+    $("hint").textContent = S.wake ? `Say "${S.wakeWord}" or tap the face` : "Tap the face to talk";
+  }
+  function showChrome() {
+    $("chrome").classList.remove("hidden");
+    $("hint").classList.remove("fade");
+    clearTimeout(chromeTimer);
+    chromeTimer = setTimeout(() => {
+      if (!$("sheet").classList.contains("show") && !$("textbar").classList.contains("show")) {
+        $("chrome").classList.add("hidden");
+        $("hint").classList.add("fade");
+      }
+    }, 5000);
+  }
+  function setStatus(id, text, kind) {
+    const el = $(id); if (!el) return;
+    el.textContent = text;
+    el.className = "status" + (kind ? " " + kind : "");
+  }
+
+  let audioCtx = null;
+  function ensureAudio() {
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch {}
+  }
+  document.addEventListener("pointerdown", ensureAudio);
+  document.addEventListener("keydown", ensureAudio);
+
+  function chime(up = true) {
+    if (!S.chime) return;
+    try {
+      ensureAudio();
+      const now = audioCtx.currentTime;
+      (up ? [660, 990] : [880, 550]).forEach((f, i) => {
+        const o = audioCtx.createOscillator(), gn = audioCtx.createGain();
+        o.type = "sine"; o.frequency.value = f;
+        gn.gain.setValueAtTime(0, now + i * 0.09);
+        gn.gain.linearRampToValueAtTime(0.16 * S.volume, now + i * 0.09 + 0.02);
+        gn.gain.exponentialRampToValueAtTime(0.001, now + i * 0.09 + 0.22);
+        o.connect(gn).connect(audioCtx.destination);
+        o.start(now + i * 0.09); o.stop(now + i * 0.09 + 0.25);
+      });
+    } catch {}
+  }
+
+  // =====================================================================
+  //  Helpers
+  // =====================================================================
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  function clamp(n, lo, hi, d) { n = Number(n); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : d; }
+  async function fetchWithTimeout(url, opts, ms) {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), ms);
+    try { return await fetch(url, { ...opts, signal: ctrl.signal }); }
+    finally { clearTimeout(to); }
+  }
+  function extractJsonObjects(text) {
+    const out = [];
+    let depth = 0, start = -1, inStr = false, esc = false;
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (inStr) { if (esc) esc = false; else if (c === "\\") esc = true; else if (c === '"') inStr = false; continue; }
+      if (c === '"' && depth > 0) { inStr = true; continue; }
+      if (c === "{") { if (depth === 0) start = i; depth++; }
+      else if (c === "}" && depth > 0) { depth--; if (depth === 0) { try { out.push(JSON.parse(text.slice(start, i + 1))); } catch {} } }
+    }
+    return out;
+  }
+
+  // =====================================================================
+  //  Link to the ESP32
+  // =====================================================================
+  let port = null, writer = null, reader = null, readableClosed = null, writableClosed = null;
+  const NUS = "6e400001-b5a3-f393-e0a9-e50e24dcca9e", NUS_RX = "6e400002-b5a3-f393-e0a9-e50e24dcca9e", NUS_TX = "6e400003-b5a3-f393-e0a9-e50e24dcca9e";
+  let bleDev = null, bleRx = null, bleQ = Promise.resolve(), bleBuf = "";
+
+  function updateLink(text) {
+    const dot = $("linkDot");
+    dot.className = "dot";
+    if (S.conn === "demo") { dot.classList.add("warn"); $("linkText").textContent = text || "Demo mode"; }
+    else if (S.conn === "usb") {
+      if (writer) dot.classList.add("ok");
+      $("linkText").textContent = text || (writer ? "USB connected" : "USB not connected");
+    } else if (S.conn === "ble") {
+      if (bleRx) dot.classList.add("ok");
+      $("linkText").textContent = text || (bleRx ? "Bluetooth connected" : "Bluetooth not connected");
+    } else { dot.classList.add("ok"); $("linkText").textContent = text || "Wi-Fi " + S.ip; }
+    const bb = $("bleBtn");
+    if (bb) { bb.textContent = bleRx ? "Disconnect Bluetooth" : "Connect Bluetooth"; bb.parentElement.style.display = "flex"; }
+    const ub = $("usbBtn");
+    if (ub) { ub.textContent = writer ? "Disconnect USB" : "Connect USB"; ub.parentElement.style.display = "flex"; }
+  }
+
+  async function connectUSB() {
+    if (writer) return disconnectUSB();
+    if (!("serial" in navigator)) { alert("This browser has no Web Serial. Use Chrome or Edge on a PC, or switch to Wi-Fi."); return; }
+    try {
+      port = await navigator.serial.requestPort();
+      useConn("usb");
+      await port.open({ baudRate: Number(S.baud) || 115200 });
+      const enc = new TextEncoderStream();
+      writableClosed = enc.readable.pipeTo(port.writable).catch(() => {});
+      writer = enc.writable.getWriter();
+      const dec = new TextDecoderStream();
+      readableClosed = port.readable.pipeTo(dec.writable).catch(() => {});
+      reader = dec.readable.getReader();
+      updateLink();
+      readLoop();
+      primeMic().then((ok) => { if (ok) ensureRecognition(); });
+    } catch (err) {
+      port = writer = reader = null;
+      updateLink(err.name === "NotFoundError" ? "No port picked" : "USB failed");
+    }
+  }
+  async function disconnectUSB(reason) {
+    runToken++;
+    const p = port, w = writer, r = reader;
+    port = writer = reader = null;
+    try { if (w) await w.write("MOVE:S:0:0\n"); } catch {}
+    try { if (r) await r.cancel(); } catch {}
+    try { await readableClosed; } catch {}
+    try { if (w) await w.close(); } catch {}
+    try { await writableClosed; } catch {}
+    try { if (p) await p.close(); } catch {}
+    updateLink(reason);
+  }
+  async function readLoop() {
+    const my = reader;
+    let buf = "";
+    try {
+      while (true) {
+        const { value, done } = await my.read();
+        if (done) break;
+        buf += value || "";
+        const lines = buf.split("\n"); buf = lines.pop();
+        lines.forEach((l) => { if (l.trim()) handleDeviceLine(l.trim()); });
+      }
+    } catch { if (reader === my) disconnectUSB("USB lost"); }
+  }
+  if ("serial" in navigator) {
+    navigator.serial.addEventListener("disconnect", (e) => { if (port && e.target === port) disconnectUSB("USB unplugged"); });
+  }
+
+  function useConn(type) { if (S.conn !== type) { saveSetting("conn", type); try { refreshInput("conn"); } catch {} } }
+  async function connectBLE() {
+    if (bleRx) return disconnectBLE();
+    if (!navigator.bluetooth) { alert("This browser has no Web Bluetooth. Use Chrome or Edge on a PC, Chrome on Android, or the Bluefy app on iPhone, on an https or localhost page."); return; }
+    try {
+      bleDev = await navigator.bluetooth.requestDevice({
+        filters: [{ services: [NUS] }, { namePrefix: "Robot" }],
+        optionalServices: [NUS]
+      });
+      useConn("ble");     // switch the connection type only after the chooser closed
+      bleDev.addEventListener("gattserverdisconnected", () => { bleRx = null; updateLink("Bluetooth lost, press Connect Bluetooth again"); });
+      updateLink("Connecting to " + (bleDev.name || "robot") + "…");
+      let svc = null, lastErr = null;
+      for (let attempt = 0; attempt < 3 && !svc; attempt++) {      // Windows/Chrome often needs a second try
+        try {
+          const srv = bleDev.gatt.connected ? bleDev.gatt : await bleDev.gatt.connect();
+          svc = await srv.getPrimaryService(NUS);
+        } catch (e) { lastErr = e; try { bleDev.gatt.disconnect(); } catch {} await new Promise((r) => setTimeout(r, 700)); }
+      }
+      if (!svc) throw lastErr || new Error("robot service not found");
+      bleRx = await svc.getCharacteristic(NUS_RX);
+      const tx = await svc.getCharacteristic(NUS_TX);
+      await tx.startNotifications();
+      bleBuf = "";
+      tx.addEventListener("characteristicvaluechanged", (e) => {
+        bleBuf += new TextDecoder().decode(e.target.value);
+        const lines = bleBuf.split("\n"); bleBuf = lines.pop();
+        lines.forEach((l) => { l = l.trim(); if (l) handleDeviceLine(l); });
+      });
+      updateLink();
+      primeMic().then((ok) => { if (ok) ensureRecognition(); });
+    } catch (err) {
+      bleRx = null; console.warn("Bluetooth:", err);
+      const why = err.name === "NotFoundError" ? "No device picked" : (err.message || err.name || "unknown error");
+      updateLink("Bluetooth failed: " + why);
+      if (err.name !== "NotFoundError") alert("Bluetooth failed: " + why + "\n\nTry: unplug/replug the ESP32, remove 'RobotFace' from your PC's Bluetooth devices if it is listed there, then press Connect Bluetooth again.");
+    }
+  }
+  function disconnectBLE() {
+    try { if (bleDev && bleDev.gatt.connected) bleDev.gatt.disconnect(); } catch {}
+    bleRx = null; updateLink();
+  }
+
+  // ---- messages coming FROM the ESP32 (USB line / Bluetooth notify / Wi-Fi poll)
+  let lastTouch = 0;
+  function handleDeviceLine(l) {
+    console.log("ESP32:", l);
+    let m;
+    if ((m = l.match(/^TV:(-?\d+):(-?\d+)/))) { setStatus("touchStatus", `Touch value ${m[1]} (idle ${m[2]}). Touch the wire and watch it change.`); return; }
+    if (/^EVT:TOUCH/.test(l)) {
+      m = l.match(/TOUCH:(-?\d+)/);
+      setStatus("touchStatus", "Touch detected" + (m ? " (value " + m[1] + ")" : "") + " at " + new Date().toLocaleTimeString(), "good");
+      onTouch(l);
+    }
+  }
+  function onTouch(l) {
+    if (!S.touchWake) return;
+    const now = Date.now();
+    if (now - lastTouch < S.touchCooldown * 1000) return;
+    if (busy || speaking || listening()) return;     // already listening or answering: ignore extra touches
+    lastTouch = now;
+    markActive();
+    if (rec && !recRunning) {
+      setStatus("touchStatus", "Touch detected, but the microphone isn't running. Tap the page once, then touch again.", "bad");
+      showSaid("Tap my face once so I can use the microphone, then touch me again.");
+    }
+    beginListening(true);        // listen (no chime, so the mic doesn't hear it), then the AI answer is spoken
+  }
+  let pollTimer = null, pollSeq = null;
+  function syncPoll() {
+    clearTimeout(pollTimer); pollSeq = null;
+    if (S.conn !== "wifi") return;
+    const tick = async () => {
+      try {
+        const r = await fetchWithTimeout(`http://${S.ip}/events`, { cache: "no-store" }, 1500);
+        const t = (await r.text()).trim().split("\n");
+        const seq = Number(t[0]);
+        if (pollSeq === null) pollSeq = seq;
+        else if (seq !== pollSeq) { pollSeq = seq; if (t[1]) handleDeviceLine(t[1]); }
+      } catch {}
+      if (S.conn === "wifi") pollTimer = setTimeout(tick, 500);
+    };
+    tick();
+  }
+
+  async function sendCommand(cmd) {
+    if (cmd.startsWith("MOVE:") || cmd.startsWith("DRV:")) cmd += ":" + (S.ledCodes ? 1 : 0);   // 5th field tells the ESP32 how to blink D2
+    if (S.conn === "usb") {
+      if (!writer) { updateLink("USB not connected"); return false; }
+      try { await writer.write(cmd + "\n"); return true; }
+      catch { await disconnectUSB("USB write failed"); return false; }
+    }
+    if (S.conn === "ble") {
+      if (!bleRx) { updateLink("Bluetooth not connected"); return false; }
+      const data = new TextEncoder().encode(cmd + "\n");
+      const ch = bleRx;
+      bleQ = bleQ.then(() => ch.writeValueWithoutResponse(data)).catch(() => {});
+      return true;
+    }
+    if (S.conn === "wifi") {
+      try {
+        await fetch(`http://${S.ip}/cmd?c=${encodeURIComponent(cmd)}`, { mode: "no-cors", cache: "no-store" });
+        updateLink(); return true;
+      } catch { updateLink("Wi-Fi: can't reach " + S.ip); return false; }
+    }
+    console.log("[demo]", cmd);
+    return true;
+  }
+  HOOKS.conn = async () => { if (S.conn !== "usb" && writer) await disconnectUSB(); if (S.conn !== "ble" && bleRx) disconnectBLE(); updateLink(); syncPoll(); ensureRecognition(); };
+  HOOKS.ip = () => { S.ip = S.ip.replace(/^https?:\/\//, "").replace(/\/+$/, ""); store.set("ip", S.ip); updateLink(); syncPoll(); };
+
+  // =====================================================================
+  //  Movement
+  // =====================================================================
+  let runToken = 0;
+  let manualDir = null;
+  const LOOK_FOR_DIR = { F: { x: 0, y: -0.15 }, B: { x: 0, y: 0.55 }, L: { x: -1, y: 0 }, R: { x: 1, y: 0 }, S: { x: 0, y: 0 } };
+  function lookToward(dir, ms) { lookOverride = LOOK_FOR_DIR[dir] || LOOK_FOR_DIR.S; lookOverrideUntil = performance.now() + ms; }
+
+  function normalizeStep(s) {
+    if (!s || typeof s !== "object") return null;
+    const dir = String(s.dir ?? s.direction ?? "").trim().toUpperCase().charAt(0);
+    if (!["F", "B", "L", "R", "S"].includes(dir)) return null;
+    if (dir === "S") return { dir: "S", speed: 0, time: 0 };
+    return { dir, speed: clamp(s.speed, 100, 255, S.driveSpeed), time: clamp(s.time ?? s.duration, 0, S.maxStep, S.stepTime) };
+  }
+
+  async function runSteps(steps) {
+    const token = ++runToken;
+    target.bounce = 1;
+    for (let i = 0; i < steps.length; i++) {
+      if (token !== runToken) return;
+      const s = steps[i];
+      let time = s.time;
+      if (s.dir !== "S" && time === 0 && i < steps.length - 1) time = S.stepTime;
+      lookToward(s.dir, s.dir === "S" ? 400 : (time || 60000));
+      if (!(await sendCommand(`MOVE:${s.dir}:${s.speed}:${time}`))) break;
+      if (s.dir === "S" || time === 0) continue;
+      await sleep(time + 60);
+    }
+    if (token !== runToken) return;
+    const last = steps[steps.length - 1];
+    if (last && last.dir !== "S" && last.time > 0) await sendCommand("MOVE:S:0:0");
+    target.bounce = 0;
+    lookOverrideUntil = 0;
+  }
+  function startManual(dir) {
+    runToken++; markActive();
+    if (manualDir === dir) return;
+    manualDir = dir;
+    lookToward(dir, 60000); target.bounce = 1;
+    sendCommand(`MOVE:${dir}:${S.driveSpeed}:0`);
+  }
+  function stopManual() {
+    if (manualDir === null) return;
+    manualDir = null; lookOverrideUntil = 0; target.bounce = 0;
+    sendCommand("MOVE:S:0:0");
+  }
+  function emergencyStop() {
+    runToken++; manualDir = null; heldKeys.clear();
+    document.querySelectorAll(".pad button").forEach((b) => b.classList.remove("held"));
+    target.bounce = 0; lookOverrideUntil = 0;
+    sendCommand("MOVE:S:0:0");
+  }
+
+  // Each key adds its [left wheel, right wheel] push; every key held at the same time is added together.
+  const KEYMAPS = {
+    tank:   { W: [1, 1], S: [-1, -1], A: [1, 0], D: [0, 1], Q: [-1, 0], E: [0, -1] },   // W = A + D
+    normal: { W: [1, 1], S: [-1, -1], A: [-1, 1], D: [1, -1] }
+  };
+  const keyMap = () => KEYMAPS[S.keyStyle] || KEYMAPS.tank;
+  const heldKeys = new Set();
+  function startManualMix(l, r) {
+    runToken++; markActive();
+    const L = Math.round(l * S.driveSpeed), R = Math.round(r * S.driveSpeed);
+    const sig = "K" + L + "," + R;
+    if (manualDir === sig) return;
+    manualDir = sig;
+    lookToward(L > 0 && R > 0 ? "F" : L < 0 && R < 0 ? "B" : L < R ? "L" : "R", 60000); target.bounce = 1;
+    sendCommand(`DRV:${L}:${R}:0`);
+  }
+  function applyKeys() {
+    const map = keyMap();
+    let l = 0, r = 0;
+    heldKeys.forEach((k) => { if (map[k]) { l += map[k][0]; r += map[k][1]; } });
+    const m = Math.max(1, Math.abs(l), Math.abs(r));
+    l /= m; r /= m;                                  // keep within full speed; W + A gives a smooth arc
+    if (!l && !r) stopManual(); else startManualMix(l, r);
+  }
+  window.addEventListener("keydown", (e) => {
+    if (["INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if (e.key === " " || e.key === "Escape") { e.preventDefault(); emergencyStop(); return; }
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const k = e.key.toUpperCase();
+    if (keyMap()[k]) { heldKeys.add(k); applyKeys(); }
+  });
+  window.addEventListener("keyup", (e) => {
+    const k = e.key.toUpperCase();
+    if (heldKeys.has(k)) { heldKeys.delete(k); applyKeys(); }
+  });
+  window.addEventListener("blur", () => { if (heldKeys.size || manualDir) { heldKeys.clear(); stopManual(); } });
+
+  // =====================================================================
+  //  Voice output: Fish Audio (rotating keys + model fallback) or browser
+  // =====================================================================
+  let voices = [];
+  let speaking = false;
+  let currentSpeech = "";
+  let tailUntil = 0;             // ignore the mic briefly after speaking (echo)
+  let stopCurrentAudio = null;
+  let speakSeq = 0;
+  const ttsCache = new Map();
+  const fishKeyCool = {};
+  let fishIdx = 0;
+  let fishGoodModel = store.get("fishGoodModel", "");
+
+  function voiceOptions() {
+    const list = voices.filter((v) => v.lang.toLowerCase().startsWith(S.recLang.slice(0, 2).toLowerCase()));
+    const use = list.length ? list : voices;
+    return [["", "Default"], ...use.map((v) => [v.name, `${v.name} (${v.lang})`])];
+  }
+  function loadVoices() {
+    if (!("speechSynthesis" in window)) return;
+    voices = speechSynthesis.getVoices();
+    refreshSelect("voice");
+  }
+  if ("speechSynthesis" in window) { loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+
+  function parseVoiceId(v) {
+    v = String(v || "").trim();
+    const m = v.match(/fish\.audio\/(?:[a-z-]+\/)?m\/([a-f0-9]{16,})/i) || v.match(/\b([a-f0-9]{32})\b/i);
+    return m ? m[1] : v;
+  }
+  HOOKS.fishVoice = () => { S.fishVoice = parseVoiceId(S.fishVoice); store.set("fishVoice", S.fishVoice); refreshInput("fishVoice"); ttsCache.clear(); };
+  HOOKS.fishModel2 = () => { fishGoodModel = ""; store.set("fishGoodModel", ""); ttsCache.clear(); };
+  HOOKS.fishKeys = () => { fishIdx = 0; };
+  HOOKS.fishProxy = () => { ttsCache.clear(); };
+
+  function fishProxyBase() { return String(S.fishProxy || "").trim().replace(/\/+$/, "").replace(/\/v1\/tts$/, ""); }
+
+  function fishModelOrder() {
+    const chosen = String(S.fishModel2 || "").trim();
+    const list = S.fishAutoModel ? [fishGoodModel, chosen, ...FISH_FREE_MODELS, ""] : [chosen];
+    const seen = new Set(), out = [];
+    for (const m of list) { if (m === undefined || m === null) continue; if (!seen.has(m)) { seen.add(m); out.push(m); } }
+    return out.filter((m, i) => m !== "" || i === out.length - 1 || !S.fishAutoModel);   // "" = server default, only as the very last try
+  }
+
+  async function fetchFishAudio(text) {
+    const voice = parseVoiceId(S.fishVoice);
+    const cacheKey = `${voice}|${S.fishModel2}|${S.fishSpeed}|${text}`;
+    if (ttsCache.has(cacheKey)) return { blob: ttsCache.get(cacheKey), note: "cached" };
+
+    const proxy = fishProxyBase();
+    const url = proxy ? proxy + "/v1/tts" : "https://api.fish.audio/v1/tts";
+    const pageKeys = listOf(S.fishKeys);
+    const keys = pageKeys.length ? pageKeys : (proxy ? [null] : []);
+    if (!keys.length) throw new Error("add Fish API keys, or a proxy that has FISH_KEYS set");
+    const models = fishModelOrder();
+    let lastErr = null, attempts = 0;
+
+    for (let n = 0; n < keys.length; n++) {
+      const ki = (fishIdx + n) % keys.length;
+      const key = keys[ki];
+      if (key && (fishKeyCool[key] || 0) > Date.now()) continue;
+
+      for (const model of models) {
+        if (++attempts > 10) throw lastErr || new Error("too many failed tries");
+        const headers = { "Content-Type": "application/json" };
+        if (key) headers.Authorization = "Bearer " + key;
+        if (model) headers.model = model;
+        const body = { text, format: "mp3", mp3_bitrate: 128, latency: S.fishLatency, normalize: true };
+        if (voice) body.reference_id = voice;
+        if (Math.abs(S.fishSpeed - 1) > 0.01) body.prosody = { speed: S.fishSpeed, volume: 0 };
+
+        let res;
+        try { res = await fetchWithTimeout(url, { method: "POST", headers, body: JSON.stringify(body) }, 20000); }
+        catch (err) {
+          if (err.name === "AbortError") throw new Error("Fish Audio took too long");
+          throw new Error(proxy ? `can't reach the Fish proxy (${err.message}). Check the proxy URL`
+                                : "browsers block direct calls to Fish Audio. Set the Fish proxy URL");
+        }
+        if (res.ok) {
+          const blob = await res.blob();
+          if (!blob.size) { lastErr = new Error("Fish sent empty audio"); continue; }
+          fishIdx = (ki + 1) % keys.length;
+          if (model !== fishGoodModel) { fishGoodModel = model; store.set("fishGoodModel", model); }
+          ttsCache.set(cacheKey, blob);
+          if (ttsCache.size > 40) ttsCache.delete(ttsCache.keys().next().value);
+          return { blob, note: `key ${key ? ki + 1 : "on worker"}, model ${model || "default"}` };
+        }
+        const detail = (await res.text().catch(() => "")).slice(0, 160);
+        lastErr = new Error(`${model || "default model"} → HTTP ${res.status}${detail ? ": " + detail : ""}`);
+        if (res.status === 401) { if (key) fishKeyCool[key] = Date.now() + 3600e3; break; }      // bad key → next key
+        if (res.status === 429) { if (key) fishKeyCool[key] = Date.now() + 30e3; break; }         // busy key → next key
+        if ([400, 402, 403, 404, 422].includes(res.status)) continue;                           // model problem → next model
+        if (res.status >= 500) continue;
+        break;
+      }
+      if (key && attempts > 0 && !(fishKeyCool[key] > Date.now())) fishKeyCool[key] = Date.now() + 60e3; // every model failed on this key
+    }
+    throw lastErr || new Error("every Fish key is resting after errors");
+  }
+
+  function playBlob(blob) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(blob);
+      const audio = new Audio(url);
+      audio.volume = S.volume;
+      let analyser = null, data = null, finished = false;
+      try {
+        if (audioCtx && audioCtx.state === "running") {
+          const src = audioCtx.createMediaElementSource(audio);
+          analyser = audioCtx.createAnalyser(); analyser.fftSize = 512;
+          src.connect(analyser); analyser.connect(audioCtx.destination);
+          data = new Uint8Array(analyser.fftSize);
+        }
+      } catch { analyser = null; }
+      const done = (err) => {
+        if (finished) return; finished = true;
+        mouthLevel = null; stopCurrentAudio = null; URL.revokeObjectURL(url);
+        err ? reject(err) : resolve();
+      };
+      stopCurrentAudio = () => { audio.pause(); done(); };
+      const tick = () => {
+        if (finished) return;
+        if (analyser) {
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) { const x = (data[i] - 128) / 128; sum += x * x; }
+          mouthLevel = Math.min(1, Math.sqrt(sum / data.length) * 5 / Math.max(0.2, S.volume));
+        }
+        requestAnimationFrame(tick);
+      };
+      audio.onended = () => done();
+      audio.onerror = () => done(new Error("couldn't play the audio"));
+      audio.play().then(tick).catch((e) => done(e));
+    });
+  }
+
+  function speakBrowser(text) {
+    return new Promise((resolve) => {
+      if (!("speechSynthesis" in window)) { resolve(); return; }
+      speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      const v = voices.find((x) => x.name === S.voice);
+      if (v) u.voice = v; else u.lang = S.recLang;
+      u.pitch = S.pitch; u.rate = S.rate; u.volume = S.volume;
+      let done = false;
+      const finish = () => { if (done) return; done = true; clearTimeout(fallback); resolve(); };
+      u.onend = finish; u.onerror = finish;
+      const fallback = setTimeout(finish, 3000 + text.length * 110 / S.rate);
+      speechSynthesis.speak(u);
+    });
+  }
+
+  function stopSpeech() {
+    speakSeq++;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
+    if (stopCurrentAudio) stopCurrentAudio();
+    if (speaking) { speaking = false; speakingAnim = false; mouthLevel = null; tailUntil = Date.now() + 500; }
+  }
+
+  async function speak(text) {
+    showSaid(text);
+    if (!text) return;
+    stopSpeech();
+    const mySeq = ++speakSeq;
+    speaking = true; speakingAnim = true; currentSpeech = text;
+    try {
+      if (S.tts === "fish") {
+        try {
+          const { blob, note } = await fetchFishAudio(text);
+          if (mySeq !== speakSeq) return;
+          await playBlob(blob);
+          setStatus("ttsStatus", "Fish Audio OK (" + note + ").", "good");
+          return;
+        } catch (err) {
+          if (mySeq !== speakSeq) return;
+          console.warn("Fish Audio failed:", err);
+          setStatus("ttsStatus", "Fish Audio failed: " + err.message.replace(/\.?$/, ".") + " Used the browser voice instead.", "bad");
+        }
+      }
+      await speakBrowser(text);
+    } finally {
+      if (mySeq === speakSeq) {
+        speaking = false; speakingAnim = false; mouthLevel = null;
+        tailUntil = Date.now() + 700;
+        ensureRecognition();
+      }
+    }
+  }
+
+  // =====================================================================
+  //  Voice input: one long-lived recognition session
+  //  (restarting it is what triggers permission prompts, so we keep it running
+  //   and simply ignore what it hears while the robot talks)
+  // =====================================================================
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let rec = null, recRunning = false, micEver = false, attentiveUntil = 0;
+  let recStartedAt = 0, quickEnds = 0, restartTimer = null, micDenied = false;
+  let tainted = new Set();
+  let gotSpeech = false;
+
+  const listening = () => Date.now() < attentiveUntil;
+  const STOP_RE = /^(stop|halt|freeze|die|stop it|stop moving|stop now)[.!]?$/i;
+
+  function updateMicChip() {
+    const dot = $("micDot"), txt = $("micText");
+    dot.className = "dot";
+    if (!SR) { dot.classList.add("bad"); txt.textContent = "No voice input"; return; }
+    if (micDenied) { dot.classList.add("bad"); txt.textContent = "Mic blocked"; return; }
+    if (recRunning && listening()) { dot.classList.add("ok"); txt.textContent = "Listening"; return; }
+    if (recRunning && S.wake) { dot.classList.add("ok"); txt.textContent = `Waiting for "${S.wakeWord}"`; return; }
+    if (recRunning) { dot.classList.add("warn"); txt.textContent = "Mic ready"; return; }
+    txt.textContent = "Mic off";
+  }
+
+  const touchMic = () => !!S.touchWake && S.conn !== "demo";   // touch wake needs the mic already running (browsers only allow starting it from a tap)
+  function recWanted() {
+    if (!rec || micDenied || document.hidden) return false;
+    return S.wake || listening() || (S.keepMic && micEver) || touchMic();
+  }
+  // Ask for the mic ONCE through getUserMedia (and release it straight away), so the
+  // speech engine never has to prompt again. Skips the prompt if already granted.
+  let micPrimed = false, micPrimeP = null;
+  async function micState() {
+    try { if (navigator.permissions) return (await navigator.permissions.query({ name: "microphone" })).state; } catch {}
+    return "unknown";
+  }
+  function primeMic() {
+    if (micPrimed) return Promise.resolve(true);
+    if (micPrimeP) return micPrimeP;
+    micPrimeP = (async () => {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return true;   // let the engine ask
+        const st = await micState();
+        if (st === "denied") return false;
+        if (st !== "granted") {
+          const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          stream.getTracks().forEach((t) => t.stop());
+        }
+        micPrimed = true; micDenied = false; store.set("micOk", true);
+        return true;
+      } catch { return false; }
+      finally { micPrimeP = null; }
+    })();
+    return micPrimeP;
+  }
+  function startRecognition() {
+    if (!rec || recRunning) return;
+    try { rec.lang = S.recLang; rec.start(); recRunning = true; updateMicChip(); } catch {}
+  }
+  function stopRecognition() {
+    clearTimeout(restartTimer);
+    if (rec && recRunning) { try { rec.abort(); } catch {} }
+  }
+  function ensureRecognition() {
+    if (recWanted()) startRecognition();
+    else if (recRunning && !S.keepMic && !S.wake && !listening() && !touchMic()) stopRecognition();
+    updateMicChip();
+  }
+
+  if (SR) {
+    rec = new SR();
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+
+    rec.onstart = () => { recRunning = true; micEver = true; micDenied = false; tainted = new Set(); recStartedAt = Date.now(); updateMicChip(); };
+    rec.onresult = (e) => {
+      const echoWindow = speaking || Date.now() < tailUntil;
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const r = e.results[i];
+        const text = r[0].transcript.trim();
+        if (!text) continue;
+        if (echoWindow) tainted.add(i);
+        if (tainted.has(i)) {
+          // While talking, only listen for "stop" (unless the robot itself is saying "stop")
+          if (r.isFinal && STOP_RE.test(text) && !/stop/i.test(currentSpeech)) { stopSpeech(); handleQuery(text); }
+          continue;
+        }
+        if (!r.isFinal) {
+          if (listening()) { gotSpeech = true; attentiveUntil = Math.max(attentiveUntil, Date.now() + 4000); }   // keep listening while you talk
+          if (listening() || containsWake(text)) { showHeard(text, true); markActive(); }
+          continue;
+        }
+        onHeard(text);
+      }
+    };
+    rec.onerror = (e) => {
+      if (e.error === "not-allowed" || e.error === "service-not-allowed") {
+        micDenied = true; attentiveUntil = 0;
+        if (S.wake) { saveSetting("wake", false); refreshInput("wake"); syncWakeUI(); }
+        showSaid(location.protocol === "file:"
+          ? "I can't use the microphone. Open me from a web address so the browser remembers permission (see settings)."
+          : "I need microphone permission to hear you.");
+        setExpression("sad", 3000);
+      }
+      updateMicChip();
+    };
+    rec.onend = () => {
+      recRunning = false;
+      quickEnds = Date.now() - recStartedAt < 1500 ? quickEnds + 1 : 0;
+      updateMicChip();
+      clearTimeout(restartTimer);
+      if (recWanted()) restartTimer = setTimeout(startRecognition, quickEnds > 3 ? 4000 : 250);
+    };
+  }
+
+  function wakeRegex() {
+    const w = String(S.wakeWord || "robot").trim().toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(?:^|\\b)(?:hey |ok |okay |hi )?${w}\\b[\\s,.!?]*`, "i");
+  }
+  function containsWake(text) { return S.wake && String(S.wakeWord).trim() && wakeRegex().test(text); }
+
+  function onHeard(text) {
+    markActive();
+    if (STOP_RE.test(text.trim())) { handleQuery(text); return; }
+    if (busy) return;
+    if (listening()) {
+      attentiveUntil = 0;
+      handleQuery(text.replace(wakeRegex(), "").trim() || text);
+      return;
+    }
+    if (containsWake(text)) {
+      const m = text.match(wakeRegex());
+      const rest = text.slice(m.index + m[0].length).trim();
+      if (rest.length > 2) { chime(); handleQuery(rest); }
+      else beginListening();
+    }
+  }
+
+  function beginListening(quiet) {
+    if (!rec) {
+      $("textbar").classList.add("show"); $("kbBtn").classList.add("on"); $("textIn").focus();
+      showSaid("Voice input isn't available in this browser, so type to me instead.");
+      return;
+    }
+    if (busy) return;
+    micDenied = false;
+    if (speaking) stopSpeech();
+    if (!quiet) chime(true);
+    gotSpeech = false;
+    tainted = new Set();               // forget old echo marks so your first words aren't ignored
+    attentiveUntil = Date.now() + S.listenWindow * 1000;
+    tailUntil = Date.now() + (quiet ? 0 : 250);      // skip the chime itself
+    setExpression("listening");
+    showHeard("Listening…", true);
+    if (micPrimed) startRecognition(); else primeMic().then((ok) => { if (ok) startRecognition(); else { micDenied = true; updateMicChip(); showSaid("Microphone is blocked. Tap the lock icon in the address bar and allow it."); } });
+    updateMicChip();
+  }
+
+  setInterval(() => {
+    if (exprName === "listening" && !listening()) {
+      setExpression("neutral");
+      showHeard("");
+      if (!gotSpeech && !busy && !speaking) showSaid("I didn't hear anything. Touch me again and speak right after.");
+      ensureRecognition();
+    }
+    updateMicChip();
+  }, 300);
+
+  canvas.addEventListener("click", () => {
+    showChrome(); markActive();
+    if (listening()) { attentiveUntil = 0; chime(false); ensureRecognition(); return; }
+    beginListening();
+  });
+
+  // =====================================================================
+  //  AI: Gemini (rotating keys + automatic model fallback) and Cloudflare
+  // =====================================================================
+  let busy = false;
+  let history = [];
+  const gemKeyCool = {};
+  const gemModelCool = {};
+  const gemBadModels = new Set();
+  let gemIdx = 0;
+  let gemDiscovered = store.get("gemDiscovered", []);
+  let gemLastGood = store.get("gemLastGood", "");
+  let gemDiscoverTried = false;
+
+  function buildSystemPrompt() {
+    const personality = String(S.personality || DEFAULT_PERSONALITY).replaceAll("{name}", S.robotName || "Buddy");
+    const now = new Date();
+    const when = now.toLocaleDateString("en-US", { weekday: "long", year: "numeric", month: "long", day: "numeric" }) + ", " + now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+    return `${personality}
+
+TODAY: It is ${when}. Your training data stops before today, so events from the last year or two (sports seasons like IPL, new products, news, elections) may have happened after you were trained. Never claim a recent event or a year "hasn't happened" or "doesn't exist". If you lack current facts, say you may not know the latest, or use any web search results you were given.
+
+REPLY FORMAT (always follow, it controls your face and wheels):
+Respond with exactly ONE JSON object and nothing else. No markdown, no code fences.
+For talking: {"action":"chat","reply":"what you say out loud","emotion":"happy"}
+When asked to move, turn, spin, dance, come, back up or stop: {"action":"move","steps":[{"dir":"F","speed":${S.driveSpeed},"time":${S.stepTime}}],"reply":"On my way!","emotion":"happy"}
+- "emotion" is one of: ${EMOTIONS.join(", ")}. Pick the one that fits what you say.
+- "steps" run in order. "dir": F forward, B backward, L turn left, R turn right, S stop.
+- "speed": 120-255 (default ${S.driveSpeed}), 0 for S. "time": milliseconds 100-${S.maxStep} (default ${S.stepTime}), 0 for S.
+- A full spin is about 2000 ms of L or R. A dance is a few short alternating L, R, F, B steps.
+- Words like "die", "halt" or "freeze" mean stop.`;
+  }
+
+  function trimHistory() {
+    const max = Math.max(0, S.historyTurns) * 2;
+    if (history.length > max + 1) history = history.slice(-(max + 1));
+    while (history.length && history[0].role !== "user") history.shift();
+  }
+
+  function scoreModel(name) {
+    const n = name.toLowerCase();
+    const ver = parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [])[1] || "0");
+    let s = ver * 10;
+    if (/flash/.test(n)) s += 50;
+    if (/lite/.test(n)) s -= 8;
+    if (/pro/.test(n)) s -= 30;               // pro is often not free and slower
+    if (/preview|exp/.test(n)) s -= 25;
+    if (/latest/.test(n)) s += 5;
+    return s;
+  }
+  function usableModel(name) {
+    return /^gemini/i.test(name) && !/(image|tts|audio|live|embed|vision|aqa|imagen|veo|learnlm|robotics|computer|native|thinking-exp|banana)/i.test(name);
+  }
+
+  async function discoverGeminiModels(manual) {
+    const keys = listOf(S.geminiKeys);
+    if (!keys.length) throw new Error("add a Gemini API key first");
+    let lastErr = null;
+    for (const key of keys) {
+      try {
+        const res = await fetchWithTimeout(`${S.geminiBase.replace(/\/+$/, "")}/v1beta/models?pageSize=1000`,
+          { headers: { "x-goog-api-key": key } }, 8000);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) { lastErr = new Error(data?.error?.message || "HTTP " + res.status); continue; }
+        const names = (data.models || [])
+          .filter((m) => (m.supportedGenerationMethods || []).includes("generateContent"))
+          .map((m) => String(m.name).replace(/^models\//, ""))
+          .filter(usableModel)
+          .sort((a, b) => scoreModel(b) - scoreModel(a));
+        gemDiscovered = names.slice(0, 15);
+        store.set("gemDiscovered", gemDiscovered);
+        fillModelList();
+        return gemDiscovered;
+      } catch (err) { lastErr = err; }
+    }
+    throw lastErr || new Error("couldn't list models");
+  }
+
+  // ----- easy vs hard questions -----
+  const HARD_RE = /\b(explain|why|how (do|does|did|can|could|would)|write|story|poem|essay|compare|difference|code|translate|plan|history|tell me about|describe|summar|calculate|solve|teach|recommend|opinion|should i)\b/i;
+  let currentEasy = false;
+  function isEasy() {
+    if (!S.geminiSmart) return false;
+    const last = [...history].reverse().find((m) => m.role === "user");
+    if (!last) return false;
+    const t = String(last.content).trim();
+    return t.split(/\s+/).length <= 14 && !CURRENT_RE.test(t) && !HARD_RE.test(t);
+  }
+
+  function geminiModelOrder() {
+    const chosen = String(S.geminiModel || "").trim().replace(/^models\//, "");
+    const backups = listOf(S.geminiFallbacks);
+    const auto = [gemLastGood, ...gemDiscovered, ...backups];
+    let list;
+    if (!chosen || chosen.toLowerCase() === "auto") list = auto;
+    else list = S.geminiAutoFallback ? [chosen, ...auto] : [chosen];
+    if (currentEasy) list = [...listOf(S.geminiQuick), ...list];
+    return [...new Set(list.filter(Boolean).map((m) => m.replace(/^models\//, "")))];
+  }
+
+  function thinkingFor(model) {
+    if (!S.geminiFast && !currentEasy) return null;
+    if (/2\.5-flash/.test(model)) return { thinkingBudget: 0 };
+    if (/gemini-[3-9]/.test(model)) return { thinkingLevel: "low" };
+    return null;
+  }
+
+  const CURRENT_RE = /\b(news|latest|today|tonight|yesterday|tomorrow|current|currently|right now|score|scores|won|winner|champion|standings|result|results|price|weather|202\d|ipl|match|season|election|released|release|trending|recent|recently|this (week|month|year)|last (week|month|year)|who is|who's|ceo|president|prime minister)\b/i;
+  function wantSearch() {
+    if (S.geminiSearch === "never") return false;
+    if (S.geminiSearch === "always") return true;
+    if (currentEasy) return false;
+    const last = [...history].reverse().find((m) => m.role === "user");
+    return !!last && CURRENT_RE.test(last.content);
+  }
+  function geminiBody(model, simple) {
+    const sys = buildSystemPrompt();
+    const contents = history.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+    const gen = { temperature: S.geminiTemp, maxOutputTokens: currentEasy ? Math.min(S.geminiMaxTokens, 400) : S.geminiMaxTokens };
+    const body = { contents, generationConfig: gen };
+    if (simple) {
+      // Most compatible form: instructions inside the first message, no extras
+      if (contents.length) contents[0] = { role: "user", parts: [{ text: sys + "\n\n" + contents[0].parts[0].text }] };
+    } else {
+      body.systemInstruction = { parts: [{ text: sys }] };
+      if (wantSearch()) body.tools = [{ google_search: {} }];   // grounding can't be mixed with JSON mode; the prompt still asks for JSON
+      else gen.responseMimeType = "application/json";
+      const tc = thinkingFor(model);
+      if (tc) gen.thinkingConfig = tc;
+    }
+    return body;
+  }
+
+  function geminiText(data) {
+    const c = data?.candidates?.[0];
+    if (!c) {
+      const br = data?.promptFeedback?.blockReason;
+      throw new Error(br ? "Gemini blocked the message (" + br + ")" : "Gemini sent no answer");
+    }
+    const text = (c.content?.parts || []).filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim();
+    if (!text) throw new Error("Gemini sent an empty reply (" + (c.finishReason || "unknown") + ")");
+    return text;
+  }
+
+  // One model + one key. Returns {text} or {err, kind}: key | quota | model | server | network
+  async function geminiCall(model, key, deadline) {
+    const url = `${S.geminiBase.replace(/\/+$/, "")}/v1beta/models/${encodeURIComponent(model)}:generateContent`;
+    for (const simple of [false, true]) {
+      const left = deadline - Date.now();
+      if (left < 1500) return { err: new Error("ran out of time"), kind: "server" };
+      let res;
+      try {
+        res = await fetchWithTimeout(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+          body: JSON.stringify(geminiBody(model, simple))
+        }, Math.min(left, 20000));
+      } catch (err) {
+        if (err.name === "AbortError") return { err: new Error(model + " took too long"), kind: "server" };
+        return { err: new Error("can't reach Gemini (" + err.message + ")"), kind: "network" };
+      }
+      const raw = await res.text().catch(() => "");
+      let data = null; try { data = JSON.parse(raw); } catch {}
+      const msg = data?.error?.message || raw.slice(0, 200) || "HTTP " + res.status;
+
+      if (res.ok) {
+        try { return { text: geminiText(data) }; }
+        catch (err) { if (!simple) continue; return { err, kind: "server" }; }
+      }
+      if (/api key not valid|API_KEY_INVALID|API key expired/i.test(msg)) return { err: new Error("a Gemini key is invalid"), kind: "key" };
+      if (res.status === 401 || res.status === 403) return { err: new Error("Gemini key not allowed: " + msg), kind: "key" };
+      if (res.status === 404) return { err: new Error(`${model} doesn't exist for your key`), kind: "model" };
+      if (res.status === 429) {
+        // "limit: 0" means this model isn't included in the free tier at all
+        if (/limit:\s*0\b/.test(msg)) return { err: new Error(`${model} isn't available on the free tier`), kind: "model" };
+        return { err: new Error(`${model} hit its rate limit`), kind: "quota" };
+      }
+      if (res.status === 400 && !simple) continue;          // retry without the extras some models reject
+      if (res.status === 400) return { err: new Error(`${model}: ${msg}`), kind: "model" };
+      return { err: new Error(`${model}: HTTP ${res.status} ${msg}`.slice(0, 220)), kind: "server" };
+    }
+    return { err: new Error(model + " failed"), kind: "server" };
+  }
+
+  async function askGemini() {
+    const keys = listOf(S.geminiKeys);
+    if (!keys.length) throw new Error("no Gemini API key in settings");
+    if (!gemDiscovered.length && !gemDiscoverTried) {
+      gemDiscoverTried = true;
+      try { await discoverGeminiModels(); } catch (err) { console.warn("Model discovery failed:", err); }
+    }
+    const deadline = Date.now() + S.aiTimeout * 1000;
+    currentEasy = isEasy();
+    const models = geminiModelOrder();
+    let lastErr = null, attempts = 0;
+
+    for (const model of models) {
+      if (gemBadModels.has(model)) continue;
+      for (let n = 0; n < keys.length; n++) {
+        const ki = (gemIdx + n) % keys.length, key = keys[ki];
+        if ((gemKeyCool[key] || 0) > Date.now()) continue;
+        if ((gemModelCool[key + "|" + model] || 0) > Date.now()) continue;
+        if (++attempts > 12 || Date.now() > deadline - 1500) throw lastErr || new Error("Gemini took too long");
+
+        const r = await geminiCall(model, key, deadline);
+        if (r.text) {
+          gemIdx = (ki + 1) % keys.length;
+          if (!currentEasy && model !== gemLastGood) { gemLastGood = model; store.set("gemLastGood", model); }
+          return { raw: r.text, note: `Gemini ${model}${keys.length > 1 ? `, key ${ki + 1}` : ""}` };
+        }
+        lastErr = r.err;
+        if (r.kind === "key") { gemKeyCool[key] = Date.now() + 3600e3; continue; }
+        if (r.kind === "quota") { gemModelCool[key + "|" + model] = Date.now() + 60e3; continue; }
+        if (r.kind === "network") throw r.err;
+        if (r.kind === "model") {
+          gemBadModels.add(model);
+          if (model === gemLastGood) { gemLastGood = ""; store.set("gemLastGood", ""); }
+        }
+        break;                                        // model or server problem → next model
+      }
+    }
+    throw lastErr || new Error("no Gemini model worked. Press \"Find my models\" in settings");
+  }
+
+  async function askCloudflare() {
+    const res = await fetchWithTimeout(S.cfUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ messages: [{ role: "system", content: buildSystemPrompt() }, ...history] })
+    }, S.aiTimeout * 1000);
+    if (!res.ok) throw new Error("Cloudflare HTTP " + res.status);
+    const data = await res.json();
+    if (!data.ok || data.response == null) throw new Error(data.error || "Cloudflare sent nothing");
+    const raw = typeof data.response === "string" ? data.response.trim() : JSON.stringify(data.response);
+    return { raw, note: "Cloudflare" };
+  }
+
+  async function askFreeAI() {
+    const url = String(S.freeUrl || "").trim();
+    if (!url) throw new Error("no Free.ai URL in settings");
+    const res = await fetchWithTimeout(url, {
+      method: "POST", mode: "cors", credentials: "omit",
+      headers: { "Content-Type": "application/json", "Accept": "*/*" },
+      body: JSON.stringify({
+        model: S.freeModel, purpose: S.freePurpose, stream: false, max_tokens: S.freeMaxTokens,
+        lang: String(S.recLang || "en-US").slice(0, 2),
+        messages: [{ role: "system", content: buildSystemPrompt() }, ...history]
+      })
+    }, S.aiTimeout * 1000);
+    let data = null;
+    try { data = await res.json(); } catch {}
+    if (!res.ok) {
+      const m = data && data.error ? (data.error.message || data.error) : "";
+      throw new Error("Free.ai HTTP " + res.status + (m ? ": " + m : ""));
+    }
+    let raw = data && data.choices && data.choices[0] && data.choices[0].message ? data.choices[0].message.content : "";
+    raw = String(raw || "").replace(/<think>[\s\S]*?<\/think>/g, "").trim();
+    if (!raw) throw new Error("Free.ai sent an empty reply");
+    return { raw, note: "Free.ai " + ((data && data.model) || S.freeModel) };
+  }
+
+  const AI_PROVIDERS = {
+    gemini: { label: "Gemini", ask: () => askGemini() },
+    cloudflare: { label: "Cloudflare", ask: () => askCloudflare() },
+    freeai: { label: "Free.ai (Qwen)", ask: () => askFreeAI() }
+  };
+
+  async function askAI() {
+    const order = listOf(S.aiOrder).filter((p) => AI_PROVIDERS[p]);
+    const errors = [];
+    if (!order.length) { setStatus("aiStatus", "No AI is ticked in the priority list.", "bad"); throw new Error("no AI enabled"); }
+    for (const p of order) {
+      try {
+        const out = await AI_PROVIDERS[p].ask();
+        setStatus("aiStatus", "Last answer: " + out.note + (errors.length ? ` (after: ${errors.join("; ")})` : ""), errors.length ? "" : "good");
+        return out;
+      } catch (err) {
+        console.warn(p + " failed:", err);
+        errors.push(`${p}: ${err.message}`);
+      }
+    }
+    setStatus("aiStatus", "Every AI failed. " + errors.join(" | "), "bad");
+    throw new Error(errors[errors.length - 1] || "no AI configured");
+  }
+
+  function buildPlan(objs, raw) {
+    if (!objs.length) return { reply: raw || "Hmm.", steps: [], emotion: "neutral" };
+    const replies = [], steps = [];
+    let emotion = "neutral";
+    for (const o of objs) {
+      if (!o || typeof o !== "object") continue;
+      if (typeof o.reply === "string" && o.reply.trim()) replies.push(o.reply.trim());
+      if (typeof o.emotion === "string" && EMOTIONS.includes(o.emotion.toLowerCase())) emotion = o.emotion.toLowerCase();
+      if (Array.isArray(o.steps)) steps.push(...o.steps);
+      else if (o.dir || o.action === "move" || o.action === "stop") steps.push(o.dir ? o : { dir: "S" });
+    }
+    return { reply: replies.join(" ") || "Okay!", emotion, steps: steps.map(normalizeStep).filter(Boolean).slice(0, 20) };
+  }
+
+  async function handleQuery(text) {
+    text = String(text || "").trim();
+    if (!text) return;
+    if (STOP_RE.test(text)) {
+      showHeard(text); emergencyStop(); setExpression("surprised", 1200); speak("Stopping.");
+      return;
+    }
+    if (busy) return;
+    busy = true;
+    showHeard(text);
+    $("said").classList.add("fade");
+    setExpression("thinking");
+    history.push({ role: "user", content: text });
+    trimHistory();
+
+    try {
+      const { raw } = await askAI();
+      history.push({ role: "assistant", content: raw });
+      const plan = buildPlan(extractJsonObjects(raw), raw);
+      busy = false;
+      setExpression(plan.emotion === "neutral" ? "speaking" : plan.emotion);
+      if (plan.steps.length) runSteps(plan.steps);
+      await speak(plan.reply);
+      setExpression(plan.emotion, 2500);
+    } catch (err) {
+      history.pop();
+      busy = false;
+      setExpression("sad", 3000);
+      await speak("Sorry, my brain isn't answering right now. Check the AI settings.");
+    } finally {
+      busy = false;
+      ensureRecognition();
+    }
+  }
+
+  // =====================================================================
+  //  Settings UI (built from SCHEMA)
+  // =====================================================================
+  function el(tag, cls, html) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+  function renderPrio(box) {
+    const on = listOf(S.aiOrder).filter((p) => AI_PROVIDERS[p]);
+    const off = Object.keys(AI_PROVIDERS).filter((p) => !on.includes(p));
+    const save = (arr) => { saveSetting("aiOrder", arr.join(",")); renderPrio(box); };
+    box.innerHTML = "";
+    [...on, ...off].forEach((p) => {
+      const idx = on.indexOf(p), enabled = idx >= 0;
+      const item = el("div", "prio-item" + (enabled ? "" : " off"));
+      const cb = el("input"); cb.type = "checkbox"; cb.checked = enabled; cb.title = "Use this AI";
+      cb.addEventListener("change", () => save(cb.checked ? [...on, p] : on.filter((x) => x !== p)));
+      const num = el("span", "num", enabled ? String(idx + 1) : "–");
+      const nm = el("span", "nm", esc(AI_PROVIDERS[p].label));
+      const up = el("button", "", "▲"), dn = el("button", "", "▼");
+      up.type = dn.type = "button";
+      up.disabled = !enabled || idx === 0;
+      dn.disabled = !enabled || idx === on.length - 1;
+      up.addEventListener("click", () => { const a = [...on]; [a[idx - 1], a[idx]] = [a[idx], a[idx - 1]]; save(a); });
+      dn.addEventListener("click", () => { const a = [...on]; [a[idx + 1], a[idx]] = [a[idx], a[idx + 1]]; save(a); });
+      [cb, num, nm, up, dn].forEach((n) => item.appendChild(n));
+      box.appendChild(item);
+    });
+  }
+
+  function makeField(f) {
+    const id = "set_" + f.k;
+    const stack = f.type === "textarea" || f.type === "keys";
+    const row = el("div", "row" + (stack ? " stack" : ""));
+    row.appendChild(el("label", "", `${esc(f.label)}${f.help ? `<span class="small">${esc(f.help)}</span>` : ""}`)).htmlFor = id;
+    let input;
+    const v = S[f.k];
+
+    if (f.type === "priority") {
+      input = el("div", "prio");
+      row.appendChild(input);
+      renderPrio(input);
+    } else if (f.type === "toggle") {
+      const sw = el("label", "switch");
+      input = el("input"); input.type = "checkbox"; input.checked = !!v;
+      sw.appendChild(input); sw.appendChild(el("span"));
+      row.appendChild(sw);
+      input.addEventListener("change", () => saveSetting(f.k, input.checked));
+    } else if (f.type === "range") {
+      const wrap = el("div", "range-wrap");
+      input = el("input"); input.type = "range"; input.min = f.min; input.max = f.max; input.step = f.step; input.value = v;
+      const out = el("span", "", String(v));
+      wrap.appendChild(input); wrap.appendChild(out); row.appendChild(wrap);
+      input.addEventListener("input", () => { out.textContent = input.value; saveSetting(f.k, Number(input.value)); });
+    } else if (f.type === "select") {
+      input = el("select");
+      row.appendChild(input);
+      input.addEventListener("change", () => saveSetting(f.k, input.value));
+    } else if (f.type === "textarea" || f.type === "keys") {
+      input = el("textarea", f.type === "keys" ? "mono" : "");
+      input.rows = f.rows || 3; input.value = v; input.spellcheck = false; input.autocomplete = "off";
+      if (f.type === "keys") { input.style.webkitTextSecurity = "disc"; input.placeholder = "one key per line"; }
+      row.appendChild(input);
+      input.addEventListener("input", () => saveSetting(f.k, input.value));
+      if (f.type === "keys") {
+        const b = el("button", "pill soft", "Show keys");
+        b.type = "button"; b.style.alignSelf = "flex-start"; b.style.padding = "6px 12px";
+        b.addEventListener("click", () => {
+          const hidden = input.style.webkitTextSecurity !== "none";
+          input.style.webkitTextSecurity = hidden ? "none" : "disc";
+          b.textContent = hidden ? "Hide keys" : "Show keys";
+        });
+        row.appendChild(b);
+      }
+    } else {
+      input = el("input", f.mono ? "mono" : "");
+      input.type = f.type === "number" ? "number" : f.type === "color" ? "color" : "text";
+      if (f.type === "number") { input.min = f.min; input.max = f.max; input.step = f.step; }
+      if (f.list) input.setAttribute("list", f.list);
+      input.value = v; input.autocomplete = "off"; input.spellcheck = false;
+      row.appendChild(input);
+      input.addEventListener(f.type === "color" ? "input" : "change", () => {
+        let val = input.value;
+        if (f.type === "number") { val = Number(val); if (!Number.isFinite(val)) val = f.def; val = Math.min(f.max, Math.max(f.min, val)); input.value = val; }
+        if (f.type === "text" && !String(val).trim() && f.def !== "") { val = f.def; input.value = val; }
+        saveSetting(f.k, val);
+      });
+    }
+    input.id = id;
+    return row;
+  }
+
+  function refreshSelect(k) {
+    const f = FIELDS.find((x) => x.k === k);
+    const sel = $("set_" + k);
+    if (!f || !sel) return;
+    const opts = typeof f.options === "function" ? f.options() : f.options;
+    sel.innerHTML = "";
+    for (const [val, label] of opts) {
+      const o = el("option"); o.value = val; o.textContent = label;
+      sel.appendChild(o);
+    }
+    if (!opts.some(([val]) => val === S[k])) { const o = el("option"); o.value = S[k]; o.textContent = S[k] || "Default"; sel.appendChild(o); }
+    sel.value = S[k];
+  }
+  function refreshInput(k) {
+    const f = FIELDS.find((x) => x.k === k), inp = $("set_" + k);
+    if (!f || !inp) return;
+    if (f.type === "toggle") inp.checked = !!S[k];
+    else if (f.type === "select") refreshSelect(k);
+    else if (f.type === "priority") renderPrio(inp);
+    else { inp.value = S[k]; if (f.type === "range") inp.nextSibling.textContent = S[k]; }
+  }
+
+  function fillModelList() {
+    let dl = $("geminiModelList");
+    if (!dl) { dl = el("datalist"); dl.id = "geminiModelList"; document.body.appendChild(dl); }
+    dl.innerHTML = "";
+    ["auto", ...gemDiscovered, ...listOf(S.geminiFallbacks)].forEach((m) => { const o = el("option"); o.value = m; dl.appendChild(o); });
+    let ql = $("freeModelList");
+    if (!ql) { ql = el("datalist"); ql.id = "freeModelList"; document.body.appendChild(ql); }
+    ql.innerHTML = "";
+    ["qwen7b"].forEach((m) => { const o = el("option"); o.value = m; ql.appendChild(o); });
+    let fl = $("fishModelList");
+    if (!fl) { fl = el("datalist"); fl.id = "fishModelList"; document.body.appendChild(fl); }
+    fl.innerHTML = "";
+    [...FISH_FREE_MODELS, "s2.1-pro", "s2-pro"].forEach((m) => { const o = el("option"); o.value = m; fl.appendChild(o); });
+  }
+
+  function renderSettings() {
+    const root = $("settingsBody");
+    root.innerHTML = "";
+    let sec = null;
+    for (const f of SCHEMA) {
+      if (f.section) {
+        sec = el("details", "sec", `<summary>${esc(f.section)}</summary>`);
+        if (f.open) sec.open = true;
+        root.appendChild(sec);
+      } else if (f.custom) {
+        sec.appendChild(el("div", "", f.custom));
+      } else {
+        sec.appendChild(makeField(f));
+      }
+    }
+    FIELDS.filter((f) => f.type === "select").forEach((f) => refreshSelect(f.k));
+    fillModelList();
+    wireCustomControls();
+  }
+
+  function wireCustomControls() {
+    $("usbBtn").addEventListener("click", connectUSB);
+    $("bleBtn").addEventListener("click", connectBLE);
+    [["flipL", "L", "left wheel"], ["flipR", "R", "right wheel"], ["flipT", "T", "turning"]].forEach(([id, c, name]) => {
+      $(id).addEventListener("click", async () => {
+        const ok = await sendCommand("FLIP:" + c);
+        setStatus("flipStatus", ok ? "Flipped the " + name + ". Test it again." : "Not connected to the robot. Connect USB or Bluetooth first.", ok ? "good" : "bad");
+      });
+    });
+    let touchLiveOn = false;
+    $("touchLive").addEventListener("click", async () => {
+      touchLiveOn = !touchLiveOn;
+      const ok = await sendCommand("TSTREAM:" + (touchLiveOn ? 1 : 0));
+      $("touchLive").textContent = touchLiveOn ? "Stop live touch value" : "Show live touch value";
+      if (!ok) { touchLiveOn = false; $("touchLive").textContent = "Show live touch value"; setStatus("touchStatus", "Not connected to the robot. Connect USB or Bluetooth first (Movement section).", "bad"); }
+      else if (touchLiveOn) setStatus("touchStatus", "Waiting for the robot…");
+    });
+    $("micPerm").addEventListener("click", async () => {
+      micDenied = false; micPrimed = false;
+      const ok = await primeMic();
+      const st = await micState();
+      if (ok) { setStatus("micStatus", "Microphone allowed (" + st + ").", "good"); ensureRecognition(); updateMicChip(); }
+      else setStatus("micStatus", location.protocol === "file:"
+        ? "Blocked. This page is opened as a file, so Chrome forgets the choice. Open it from your Cloudflare https link."
+        : "Blocked. Tap the lock icon in the address bar → Site settings → Microphone → Allow.", "bad");
+    });
+    $("padStop").addEventListener("click", emergencyStop);
+    document.querySelectorAll(".pad button[data-dir]").forEach((btn) => {
+      const dir = btn.dataset.dir;
+      btn.addEventListener("pointerdown", (e) => {
+        e.preventDefault();
+        try { btn.setPointerCapture(e.pointerId); } catch {}
+        btn.classList.add("held"); startManual(dir);
+      });
+      const up = () => { btn.classList.remove("held"); if (manualDir === dir) stopManual(); };
+      ["pointerup", "pointercancel", "lostpointercapture"].forEach((ev) => btn.addEventListener(ev, up));
+      btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    });
+
+    ["neutral", "happy", "sad", "angry", "surprised", "thinking", "love", "sleepy", "listening"].forEach((n) => {
+      const b = el("button", "", n);
+      b.addEventListener("click", () => { markActive(); setExpression(n, n === "neutral" ? 0 : 4000); });
+      $("exprRow").appendChild(b);
+    });
+
+    $("findModels").addEventListener("click", async (e) => {
+      const b = e.target; b.disabled = true;
+      setStatus("aiStatus", "Asking Google which models your key can use…");
+      try {
+        const names = await discoverGeminiModels(true);
+        gemBadModels.clear();
+        setStatus("aiStatus", names.length ? `Found ${names.length}: ${names.slice(0, 6).join(", ")}${names.length > 6 ? "…" : ""}. "auto" will start with ${names[0]}.` : "No chat models found for this key.", names.length ? "good" : "bad");
+      } catch (err) { setStatus("aiStatus", "Couldn't list models: " + err.message, "bad"); }
+      b.disabled = false;
+    });
+
+    $("testAI").addEventListener("click", async (e) => {
+      const b = e.target; b.disabled = true;
+      gemBadModels.clear();
+      setStatus("aiStatus", "Testing…");
+      const saved = history;
+      history = [{ role: "user", content: "Say hello in one short sentence." }];
+      try {
+        const { raw } = await askAI();
+        const plan = buildPlan(extractJsonObjects(raw), raw);
+        $("aiStatus").textContent += ` → "${plan.reply}"`;
+      } catch {}
+      history = saved;
+      b.disabled = false;
+    });
+
+    $("testVoice").addEventListener("click", () => {
+      ensureAudio();
+      setExpression("happy", 2500);
+      setStatus("ttsStatus", "Speaking…");
+      speak(`Hi! I'm ${S.robotName || "your robot"}.`);
+    });
+
+    $("resetPersonality").addEventListener("click", () => { saveSetting("personality", DEFAULT_PERSONALITY); refreshInput("personality"); });
+    $("newChat").addEventListener("click", () => { history = []; showSaid("Okay, fresh start!"); });
+    $("exportSet").addEventListener("click", () => {
+      const out = {};
+      FIELDS.forEach((f) => { out[f.k] = S[f.k]; });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 2)], { type: "application/json" }));
+      a.download = "robot-settings.json";
+      document.body.appendChild(a); a.click(); a.remove();
+    });
+    $("importSet").addEventListener("click", () => $("importFile").click());
+    $("importFile").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const data = JSON.parse(await file.text());
+        let n = 0;
+        FIELDS.forEach((f) => { if (f.k in data) { store.set(f.k, data[f.k]); n++; } });
+        alert("Imported " + n + " settings. The page will reload.");
+        location.reload();
+      } catch { alert("That file isn't a valid settings backup."); }
+    });
+    $("resetAll").addEventListener("click", () => {
+      if (!confirm("Reset every setting to default? Your API keys are kept.")) return;
+      for (const f of FIELDS) {
+        if (f.type === "keys") continue;
+        store.del(f.k); S[f.k] = f.def;
+      }
+      ["gemDiscovered", "gemLastGood", "fishGoodModel"].forEach((k) => store.del(k));
+      gemDiscovered = []; gemLastGood = ""; fishGoodModel = ""; gemBadModels.clear(); ttsCache.clear();
+      applyColors(); renderSettings(); syncWakeUI(); updateLink();
+    });
+
+    updateLink();
+  }
+
+  // Settings that need side effects
+  HOOKS.geminiKeys = () => { gemIdx = 0; gemBadModels.clear(); gemDiscoverTried = false; };
+  HOOKS.geminiModel = () => { gemBadModels.clear(); };
+  HOOKS.geminiBase = () => { gemBadModels.clear(); gemDiscovered = []; store.set("gemDiscovered", []); gemDiscoverTried = false; };
+  HOOKS.geminiQuick = () => { gemBadModels.clear(); };
+  HOOKS.geminiFallbacks = () => { gemBadModels.clear(); fillModelList(); };
+  HOOKS.wake = () => { syncWakeUI(); if (S.wake) { micDenied = false; startRecognition(); } else ensureRecognition(); };
+  HOOKS.keepMic = () => ensureRecognition();
+  HOOKS.touchWake = () => ensureRecognition();
+  HOOKS.wakeWord = () => { updateHint(); updateMicChip(); };
+  HOOKS.recLang = () => { refreshSelect("voice"); if (recRunning) stopRecognition(); };   // restarts with the new language
+  HOOKS.historyTurns = () => trimHistory();
+
+  // =====================================================================
+  //  Top bar & misc wiring
+  // =====================================================================
+  function syncWakeUI() { $("wakeBtn").classList.toggle("on", !!S.wake); updateHint(); updateMicChip(); }
+
+  $("wakeBtn").addEventListener("click", () => {
+    if (!SR) { showSaid("Voice input isn't available in this browser."); return; }
+    saveSetting("wake", !S.wake); refreshInput("wake");
+    showSaid(S.wake ? `I'm listening for "${S.wakeWord}".` : "Wake word off. Tap my face to talk.");
+  });
+  $("kbBtn").addEventListener("click", () => {
+    const tb = $("textbar");
+    tb.classList.toggle("show");
+    $("kbBtn").classList.toggle("on", tb.classList.contains("show"));
+    if (tb.classList.contains("show")) $("textIn").focus();
+  });
+  function sendText() {
+    const t = $("textIn").value.trim();
+    if (!t || busy) return;
+    $("textIn").value = "";
+    markActive(); ensureAudio();
+    handleQuery(t);
+  }
+  $("textSend").addEventListener("click", sendText);
+  $("textIn").addEventListener("keydown", (e) => { if (e.key === "Enter") sendText(); });
+
+  $("fsBtn").addEventListener("click", async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else { await document.documentElement.requestFullscreen(); try { await screen.orientation.lock("portrait"); } catch {} }
+    } catch {}
+  });
+  $("gearBtn").addEventListener("click", () => { $("sheet").classList.add("show"); showChrome(); });
+  $("closeSheet").addEventListener("click", () => $("sheet").classList.remove("show"));
+  $("sheet").addEventListener("click", (e) => { if (e.target.id === "sheet") $("sheet").classList.remove("show"); });
+
+  let wakeLock = null;
+  async function keepAwake() {
+    try { if ("wakeLock" in navigator && !wakeLock) { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } } catch {}
+  }
+  document.addEventListener("click", keepAwake);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") { keepAwake(); ensureRecognition(); }
+    else { emergencyStop(); stopRecognition(); }
+  });
+
+  if (location.protocol === "file:") $("fileNotice").style.display = "block";
+
+  renderSettings();
+  syncWakeUI();
+  syncPoll();
+  showChrome();
+  if (SR) {
+    micState().then((st) => { if (st === "granted") { micPrimed = true; if (S.wake) startRecognition(); } else if (S.wake) primeMic().then((ok) => { if (ok) startRecognition(); }); });
+    document.addEventListener("pointerdown", (e) => {
+      if (micDenied) return;
+      if (e.target && e.target.closest && e.target.closest("#bleBtn,#usbBtn,#flipL,#flipR,#flipT")) return;   // a mic prompt would cancel the device chooser
+      primeMic().then((ok) => { if (ok) ensureRecognition(); });
+    });
+  }
+  setTimeout(() => setExpression("happy", 1800), 500);
+  </script>
+</body>
+</html>
